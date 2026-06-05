@@ -8,7 +8,8 @@
 - `WECHAT_APPID`：小程序 AppID。
 - `WECHAT_APPSECRET`：小程序 AppSecret。
 - `WECHAT_CLOUD_ENV`：微信云开发环境 ID。
-- `ADMIN_ORIGIN`：允许访问的后台来源，测试阶段可不填，默认 `*`。
+- `ADMIN_ORIGIN`：允许访问的后台来源。生产环境如需跨域访问必须显式配置；本地开发默认 `*`。
+- `WECHAT_TLS_INSECURE`：仅排障时设置为 `true` 才会关闭微信 API TLS 证书校验，默认开启校验。
 
 ## 本地运行
 
@@ -77,7 +78,7 @@ Authorization: Bearer <ADMIN_TOKEN>
 
 ## TLS 说明
 
-当前云托管访问 `api.weixin.qq.com` 如遇自签名证书链，服务会对微信 API 请求关闭 TLS 证书校验作为兜底；环境变量 `WECHAT_TLS_INSECURE=false` 可强制开启校验。
+当前服务默认校验 `api.weixin.qq.com` 的 TLS 证书。仅当云托管环境证书链异常且需要临时排障时，才设置 `WECHAT_TLS_INSECURE=true` 关闭校验。
 
 ## 当前暂缓能力
 

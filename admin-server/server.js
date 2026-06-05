@@ -7,8 +7,9 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || ''
 const WECHAT_APPID = process.env.WECHAT_APPID || ''
 const WECHAT_APPSECRET = process.env.WECHAT_APPSECRET || ''
 const WECHAT_CLOUD_ENV = process.env.WECHAT_CLOUD_ENV || process.env.TCB_ENV_ID || ''
+const ADMIN_ORIGIN = process.env.ADMIN_ORIGIN || (process.env.NODE_ENV === 'production' ? '' : '*')
 let accessTokenCache = null
-const verifyWechatTls = process.env.WECHAT_TLS_INSECURE === 'false'
+const verifyWechatTls = process.env.WECHAT_TLS_INSECURE !== 'true'
 
 process.on('unhandledRejection', (error) => {
   console.error('unhandledRejection', error)
@@ -36,7 +37,7 @@ app.use(express.json({ limit: '2mb' }))
 app.use('/admin', express.static(path.join(__dirname, 'public', 'admin')))
 
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', process.env.ADMIN_ORIGIN || '*')
+  if (ADMIN_ORIGIN) res.setHeader('Access-Control-Allow-Origin', ADMIN_ORIGIN)
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
   if (req.method === 'OPTIONS') {
@@ -238,7 +239,7 @@ app.get('/api/admin/cost', asyncRoute(async (req, res) => {
 
 app.use((error, req, res, next) => {
   console.error(error)
-  res.status(500).json({ error: error.message || 'Internal Server Error', detail: normalizeError(error) })
+  sendServerError(res, error)
 })
 
 app.listen(PORT, () => {
@@ -357,6 +358,14 @@ function asyncRoute(handler) {
   return (req, res, next) => {
     Promise.resolve(handler(req, res, next)).catch(next)
   }
+}
+
+function sendServerError(res, error) {
+  const payload = { error: error && error.message ? error.message : 'Internal Server Error' }
+  if (process.env.NODE_ENV !== 'production') {
+    payload.detail = normalizeError(error)
+  }
+  res.status(500).json(payload)
 }
 
 function normalizeError(error) {

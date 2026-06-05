@@ -46,7 +46,7 @@
   },
   "appid": "wx7d9bbaa2d69044d3",
   "projectname": "bead-pattern-factory",
-  "libVersion": "2.20.1",
+  "libVersion": "3.15.0",
   "cloudfunctionTemplateRoot": "cloudfunctionTemplate/",
   "condition": {
     "search": {
