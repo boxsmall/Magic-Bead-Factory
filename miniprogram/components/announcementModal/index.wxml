@@ -1,0 +1,13 @@
+<view wx:if="{{visible}}" class="announcement-mask" catchtouchmove="noop">
+  <view class="announcement-card">
+    <view class="announcement-top">
+      <text class="announcement-badge">{{announcement.typeLabel || '公告'}}</text>
+      <text class="announcement-close" bindtap="close">×</text>
+    </view>
+    <view class="announcement-title">{{announcement.title}}</view>
+    <scroll-view class="announcement-content" scroll-y>
+      <text>{{announcement.content}}</text>
+    </scroll-view>
+    <button class="announcement-button" bindtap="primaryAction">{{announcement.buttonText || '知道了'}}</button>
+  </view>
+</view>

@@ -1,0 +1,169 @@
+<view class="container safe-bottom" wx:if="{{taskReady}}">
+  <view class="result-head card">
+    <view class="result-head-inner">
+      <view class="status-copy">
+        <view class="status-title">生成成功</view>
+        <view class="status-desc">{{statusText}}</view>
+      </view>
+      <button class="export-main-button" bindtap="exportPNG">{{pngExported ? '已导出' : '导出'}}</button>
+    </view>
+  </view>
+
+  <view class="tab-card">
+    <view class="tabs">
+      <view class="tab {{activeTab === 'origin' ? 'active' : ''}}" bindtap="switchTab" data-tab="origin">原图</view>
+      <view class="tab {{activeTab === 'preview' ? 'active' : ''}}" bindtap="switchTab" data-tab="preview">效果图</view>
+      <view class="tab {{activeTab === 'pattern' ? 'active' : ''}}" bindtap="switchTab" data-tab="pattern">图纸</view>
+    </view>
+
+    <view wx:if="{{activeTab === 'origin'}}" class="image-preview">
+      <image wx:if="{{originImage}}" class="result-image" src="{{originImage}}" mode="aspectFit"></image>
+      <view wx:else class="empty-preview">暂无原图</view>
+    </view>
+
+    <view wx:elif="{{activeTab === 'preview'}}" class="pattern-preview bead-preview">
+      <image wx:if="{{previewTempPath}}" class="preview-image" src="{{previewTempPath}}" mode="aspectFit"></image>
+      <view wx:else class="empty-preview">预览生成中</view>
+    </view>
+
+    <view wx:else class="pattern-preview">
+      <image wx:if="{{patternPreviewTempPath}}" class="preview-image" src="{{patternPreviewTempPath}}" mode="aspectFit"></image>
+      <view wx:else class="empty-preview">图纸生成中</view>
+    </view>
+
+    <view class="preview-actions">
+      <button class="result-action-secondary" bindtap="regenerate">重新生成</button>
+      <button class="result-action-primary" bindtap="savePattern">{{saved ? '已保存' : '保存'}}</button>
+    </view>
+  </view>
+
+  <view class="feedback-card">
+    <view class="feedback-title-row">
+      <view class="feedback-title">这张图纸满意吗？</view>
+      <view class="feedback-link" bindtap="openFeedback">图纸有问题？</view>
+    </view>
+    <view class="rating-row">
+      <view class="rating-chip {{rating === 'good' ? 'active' : ''}}" data-rating="good" bindtap="submitRating">很满意</view>
+      <view class="rating-chip {{rating === 'normal' ? 'active' : ''}}" data-rating="normal" bindtap="submitRating">一般</view>
+      <view class="rating-chip {{rating === 'bad' ? 'active' : ''}}" data-rating="bad" bindtap="submitRating">不满意</view>
+    </view>
+
+    <view wx:if="{{feedbackExpanded}}" class="feedback-form">
+      <view class="problem-grid">
+        <view
+          wx:for="{{problemOptions}}"
+          wx:key="value"
+          class="problem-chip {{problemTypes.indexOf(item.value) >= 0 ? 'active' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="toggleProblemType"
+        >{{item.label}}</view>
+      </view>
+      <textarea
+        class="feedback-textarea"
+        maxlength="300"
+        value="{{feedbackContent}}"
+        placeholder="可以简单描述哪里不满意，非必填"
+        bindinput="onFeedbackContentInput"
+      ></textarea>
+      <view class="feedback-images">
+        <view class="feedback-image" wx:for="{{feedbackImages}}" wx:key="*this" wx:for-index="index">
+          <image src="{{item}}" mode="aspectFill"></image>
+          <view class="remove-image" data-index="{{index}}" bindtap="removeFeedbackImage">×</view>
+        </view>
+        <view wx:if="{{feedbackImages.length < 3}}" class="add-image" bindtap="chooseFeedbackImages">+ 图片</view>
+      </view>
+      <input
+        class="feedback-contact"
+        value="{{feedbackContact}}"
+        placeholder="联系方式，非必填"
+        maxlength="80"
+        bindinput="onFeedbackContactInput"
+      />
+      <button class="feedback-submit" loading="{{feedbackSubmitting}}" bindtap="submitFeedback">发送反馈</button>
+    </view>
+  </view>
+
+  <view class="section-title">制作信息</view>
+  <view class="metric-grid">
+    <view class="metric-card">
+      <view class="metric-label">尺寸</view>
+      <view class="metric-value">{{patternSize}}</view>
+    </view>
+    <view class="metric-card">
+      <view class="metric-label">总豆数</view>
+      <view class="metric-value">{{beadCount}}</view>
+    </view>
+    <view class="metric-card">
+      <view class="metric-label">颜色</view>
+      <view class="metric-value">{{colorCount}} 色</view>
+    </view>
+    <view class="metric-card">
+      <view class="metric-label">难度</view>
+      <view class="metric-value">较难</view>
+    </view>
+  </view>
+
+  <view class="section-title">材料统计</view>
+  <view class="material-list">
+    <view class="material-item" wx:for="{{materials}}" wx:key="code">
+      <view class="swatch" style="background: {{item.hex}};"></view>
+      <view class="material-main">
+        <view class="material-code">{{item.code}}</view>
+        <view class="material-name">{{item.name}}</view>
+      </view>
+      <view class="material-count">{{item.count}} 颗</view>
+    </view>
+  </view>
+
+  <view class="sheet-mask" wx:if="{{showExportSheet}}" bindtap="closeExportSheet"></view>
+  <view class="export-sheet" wx:if="{{showExportSheet}}">
+    <view class="sheet-handle"></view>
+    <view class="sheet-head">
+      <view class="sheet-title">图纸导出设置</view>
+      <view class="sheet-close" bindtap="closeExportSheet">×</view>
+    </view>
+
+    <view class="sheet-section">
+      <view class="sheet-label">图纸质量</view>
+      <view class="segmented">
+        <view class="seg-item {{exportQuality === 'high' ? 'active' : ''}}" bindtap="selectExportQuality" data-value="high">高清</view>
+        <view class="seg-item {{exportQuality === 'medium' ? 'active' : ''}}" bindtap="selectExportQuality" data-value="medium">中等</view>
+        <view class="seg-item {{exportQuality === 'low' ? 'active' : ''}}" bindtap="selectExportQuality" data-value="low">低清</view>
+      </view>
+    </view>
+
+    <view class="sheet-section row">
+      <view class="sheet-label strong">网格颜色</view>
+      <view class="color-options">
+        <view class="grid-color black {{exportGridColor === '#000000' ? 'active' : ''}}" bindtap="selectExportGridColor" data-value="#000000">✓</view>
+        <view class="grid-color gray {{exportGridColor === '#C7C7C7' ? 'active' : ''}}" bindtap="selectExportGridColor" data-value="#C7C7C7"></view>
+      </view>
+    </view>
+
+    <view class="sheet-section switch-row">
+      <view>左右翻转图片</view>
+      <switch checked="{{exportMirrorX}}" bindchange="toggleExportMirrorX" color="#3B82F6" />
+    </view>
+    <view class="sheet-section switch-row">
+      <view>上下翻转图片</view>
+      <switch checked="{{exportMirrorY}}" bindchange="toggleExportMirrorY" color="#3B82F6" />
+    </view>
+
+    <view class="sheet-actions">
+      <button class="sheet-cancel" bindtap="closeExportSheet">取消</button>
+      <button class="sheet-confirm" bindtap="confirmExportPNG">生成图纸</button>
+    </view>
+  </view>
+
+  <canvas canvas-id="patternExportCanvas" class="export-canvas"></canvas>
+  <canvas canvas-id="beadPreviewCanvas" class="preview-canvas"></canvas>
+  <canvas canvas-id="patternPreviewCanvas" class="preview-canvas large"></canvas>
+</view>
+
+<view class="container safe-bottom" wx:else>
+  <view class="empty-state card">
+    <view class="empty-title">图纸不存在</view>
+    <view class="empty-desc">旧的示例图纸已停用，请重新上传图片生成真实图纸。</view>
+    <navigator url="/pages/create/create" open-type="switchTab" class="btn-primary">重新制作</navigator>
+  </view>
+</view>

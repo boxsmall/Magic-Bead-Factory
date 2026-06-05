@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>API 配置 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('api', 'API 配置', '维护调用状态、成本单价和每日限额。', `
+      <div class="panel">
+        <div class="panel-head"><div><div class="panel-title">服务配置</div><div class="panel-subtitle">当前配置保存在后台本地数据仓库。</div></div></div>
+        <table><thead><tr><th>服务</th><th>状态</th><th>单次成本</th><th>每日限额</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+      </div>
+    `)
+    function render() {
+      const rows = getStore().api_configs
+      document.getElementById('rows').innerHTML = rows.map(api => `
+        <tr>
+          <td><strong>${html(api.name)}</strong><div class="list-label">${html(api.key)}</div></td>
+          <td>${statusBadge(api.status)}</td>
+          <td><input class="input" style="width:100px" value="${Number(api.costPerCall || 0)}" onchange="setApi('${html(api.key)}','costPerCall',this.value)"></td>
+          <td><input class="input" style="width:110px" value="${Number(api.dailyLimit || 0)}" onchange="setApi('${html(api.key)}','dailyLimit',this.value)"></td>
+          <td class="row-actions"><button onclick="setApi('${html(api.key)}','status','enabled')">启用</button><button onclick="setApi('${html(api.key)}','status','disabled')">停用</button></td>
+        </tr>
+      `).join('')
+    }
+    async function setApi(key, field, value) {
+      try { await updateRemoteApiConfig(key, { [field]: field === 'status' ? value : Number(value) }) } catch (error) { toast(`云端更新失败：${error.message}`) }
+      updateStore(store => { const api = store.api_configs.find(i => i.key === key); if (api) api[field] = field === 'status' ? value : Number(value) })
+      addLog('set_api', `${key} 更新 ${field}`)
+      render()
+    }
+    window.setApi = setApi
+    render()
+  </script>
+</body>
+</html>

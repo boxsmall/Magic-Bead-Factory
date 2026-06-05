@@ -1,0 +1,165 @@
+const { packTask, unpackTask } = require('./generationStore')
+const { ensureCloudDatabaseCollections } = require('./cloudSetup')
+const { getLocalUserProfile } = require('./userAccount')
+
+const TASK_COLLECTION = 'generation_tasks'
+const PATTERN_COLLECTION = 'user_patterns'
+
+function isCloudReady() {
+  const app = getApp()
+  return !!(app.globalData && app.globalData.env && wx.cloud && wx.cloud.database)
+}
+
+function getDb() {
+  if (!isCloudReady()) return null
+
+  try {
+    return wx.cloud.database()
+  } catch (error) {
+    return null
+  }
+}
+
+async function saveCloudGenerationTask(task) {
+  if (!task || !task.taskId) return createSkippedResult()
+
+  const packed = packTask(task)
+  const userProfile = getLocalUserProfile()
+  return upsertByKey(TASK_COLLECTION, 'taskId', {
+    userId: userProfile.userId,
+    openid: userProfile.openid || '',
+    taskId: packed.taskId,
+    status: packed.status,
+    originImage: packed.originImage,
+    imageId: packed.imageId,
+    imageUrl: packed.imageUrl,
+    cutoutImageUrl: packed.cutoutImageUrl,
+    backgroundRemovalStatus: packed.backgroundRemovalStatus,
+    backgroundRemovalReason: packed.backgroundRemovalReason,
+    uploadMode: packed.uploadMode,
+    palette: packed.palette,
+    paletteId: packed.paletteId,
+    patternSize: packed.patternSize,
+    beadCount: packed.beadCount,
+    colorCount: packed.colorCount,
+    useBackgroundRemoval: packed.useBackgroundRemoval,
+    outline: packed.outline,
+    gridSize: packed.gridSize,
+    gridCodes: packed.gridCodes,
+    materials: packed.materials,
+    createdAt: packed.createdAt,
+    updatedAt: Date.now()
+  })
+}
+
+async function getCloudGenerationTask(taskId) {
+  const id = String(taskId || '')
+  const db = getDb()
+  if (!id || !db) return null
+
+  try {
+    const res = await db.collection(TASK_COLLECTION).where({ taskId: id }).limit(1).get()
+    const data = res.data && res.data[0]
+    return data ? unpackTask(data) : null
+  } catch (error) {
+    console.warn('getCloudGenerationTask failed:', error)
+    return null
+  }
+}
+
+async function saveCloudPattern(pattern) {
+  if (!pattern || !pattern.taskId) return createSkippedResult()
+
+  const userProfile = getLocalUserProfile()
+  return upsertByKey(PATTERN_COLLECTION, 'taskId', {
+    userId: userProfile.userId,
+    openid: userProfile.openid || '',
+    patternId: String(pattern.id || pattern.taskId),
+    taskId: pattern.taskId,
+    title: pattern.title,
+    imagePath: pattern.imagePath,
+    size: pattern.size,
+    colors: pattern.colors,
+    beadCount: pattern.beadCount,
+    palette: pattern.palette,
+    date: pattern.date,
+    createdAt: pattern.createdAt || Date.now(),
+    updatedAt: Date.now()
+  })
+}
+
+async function fetchCloudPatterns() {
+  const db = getDb()
+  if (!db) {
+    return { ok: false, skipped: true, patterns: [] }
+  }
+
+  try {
+    await ensureCloudDatabaseCollections()
+    const res = await db.collection(PATTERN_COLLECTION)
+      .orderBy('createdAt', 'desc')
+      .limit(50)
+      .get()
+
+    return {
+      ok: true,
+      skipped: false,
+      patterns: (res.data || []).map(normalizeCloudPattern)
+    }
+  } catch (error) {
+    console.warn('fetchCloudPatterns failed:', error)
+    return { ok: false, skipped: false, patterns: [], error }
+  }
+}
+
+async function upsertByKey(collectionName, key, data) {
+  const db = getDb()
+  if (!db) return createSkippedResult()
+
+  try {
+    await ensureCloudDatabaseCollections()
+    const query = {}
+    query[key] = data[key]
+    const existing = await db.collection(collectionName).where(query).limit(1).get()
+    const doc = existing.data && existing.data[0]
+
+    if (doc && doc._id) {
+      await db.collection(collectionName).doc(doc._id).update({ data })
+    } else {
+      await db.collection(collectionName).add({ data })
+    }
+
+    return { ok: true, skipped: false }
+  } catch (error) {
+    console.warn(`${collectionName} cloud upsert failed:`, error)
+    return { ok: false, skipped: false, error }
+  }
+}
+
+function normalizeCloudPattern(item) {
+  return {
+    id: item.patternId || item._id || item.taskId,
+    icon: '🧩',
+    title: item.title || '神奇拼豆图纸',
+    taskId: item.taskId,
+    imagePath: item.imagePath || '',
+    size: item.size || '',
+    colors: item.colors || 0,
+    beadCount: item.beadCount || 0,
+    palette: item.palette || 'Mard 244 色',
+    date: item.date || '',
+    source: 'cloud',
+    createdAt: item.createdAt || 0
+  }
+}
+
+function createSkippedResult() {
+  return { ok: false, skipped: true }
+}
+
+module.exports = {
+  saveCloudGenerationTask,
+  getCloudGenerationTask,
+  saveCloudPattern,
+  fetchCloudPatterns
+}

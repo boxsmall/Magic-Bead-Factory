@@ -1,0 +1,48 @@
+<view class="container safe-bottom">
+  <view class="profile-card card">
+    <view class="between">
+      <view>
+        <view class="profile-title">我的图纸</view>
+        <view class="profile-desc">当前仅保存私有历史，不做公开作品上传。</view>
+      </view>
+      <text class="tag">免费版</text>
+    </view>
+  </view>
+
+  <view class="section-title">历史图纸</view>
+  <view class="pattern-list">
+    <navigator url="/pages/result/result" class="pattern-item" wx:for="{{patterns}}" wx:key="id">
+      <view class="pattern-thumb">{{item.icon}}</view>
+      <view class="pattern-main">
+        <view class="pattern-title">{{item.title}}</view>
+        <view class="pattern-meta">{{item.size}} · {{item.colors}} 色 · {{item.date}}</view>
+      </view>
+      <view class="pattern-action">导出</view>
+    </navigator>
+  </view>
+
+  <view class="section-title">设置</view>
+  <view class="card setting-card">
+    <view class="setting-row">
+      <view>
+        <view class="setting-name">默认色卡</view>
+        <view class="setting-desc">照片转图纸时默认使用</view>
+      </view>
+      <view class="setting-value">Mard</view>
+    </view>
+    <view class="setting-row">
+      <view>
+        <view class="setting-name">默认尺寸</view>
+        <view class="setting-desc">适合大多数头像和宠物图</view>
+      </view>
+      <view class="setting-value">50×50</view>
+    </view>
+    <view class="setting-row">
+      <view>
+        <view class="setting-name">画豆图</view>
+        <view class="setting-desc">完整像素编辑器</view>
+      </view>
+      <view class="setting-value warning">开发中</view>
+    </view>
+  </view>
+</view>

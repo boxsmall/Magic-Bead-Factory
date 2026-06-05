@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>体验监控 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('experience', '体验监控', '查看生成、Canvas、导出和反馈相关异常。', `
+      <section class="stats stats-compact">
+        <div class="stat"><div class="stat-label">今日事件</div><div id="todayEvents" class="stat-value">0</div><div class="stat-note">experience_events</div></div>
+        <div class="stat"><div class="stat-label">今日错误</div><div id="todayErrors" class="stat-value">0</div><div class="stat-note">level = error</div></div>
+        <div class="stat"><div class="stat-label">生成失败</div><div id="generationFailures" class="stat-value">0</div><div class="stat-note">pattern_generate_failed</div></div>
+        <div class="stat"><div class="stat-label">Canvas 失败</div><div id="canvasFailures" class="stat-value">0</div><div class="stat-note">canvas 相关</div></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><div class="panel-title">事件列表</div><div class="panel-subtitle">可按等级和事件名筛选。</div></div><div class="row-actions"><select id="levelFilter"><option value="">全部等级</option><option value="error">错误</option><option value="warning">警告</option><option value="info">信息</option></select><input id="eventFilter" class="input" placeholder="事件名"></div></div>
+        <table><thead><tr><th>时间</th><th>来源</th><th>页面</th><th>事件</th><th>等级</th><th>用户</th><th>信息</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+      </section>
+    `)
+
+    levelFilter.onchange = render
+    eventFilter.oninput = render
+    render()
+
+    function summary(rows) {
+      const start = new Date(); start.setHours(0,0,0,0)
+      const today = rows.filter(item => Number(item.createdAt || 0) >= start.getTime())
+      return {
+        todayEvents: today.length,
+        todayErrors: today.filter(item => item.level === 'error').length,
+        generationFailures: today.filter(item => item.eventName === 'pattern_generate_failed').length,
+        canvasFailures: today.filter(item => /canvas/i.test(`${item.eventName} ${item.message}`)).length
+      }
+    }
+
+    async function markResolved(id) {
+      try { await updateRemoteExperience(id, { status: 'resolved' }) } catch (error) { toast(`云端更新失败：${error.message}`) }
+      updateStore(store => { const item = store.experience_events.find(row => String(row.id || row._id) === String(id)); if (item) item.status = 'resolved' })
+      render()
+    }
+
+    function render() {
+      let rows = getStore().experience_events.slice().sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+      if (levelFilter.value) rows = rows.filter(item => item.level === levelFilter.value)
+      if (eventFilter.value.trim()) rows = rows.filter(item => String(item.eventName || '').includes(eventFilter.value.trim()))
+      const s = summary(getStore().experience_events)
+      todayEvents.textContent = s.todayEvents
+      todayErrors.textContent = s.todayErrors
+      generationFailures.textContent = s.generationFailures
+      canvasFailures.textContent = s.canvasFailures
+      document.getElementById('rows').innerHTML = rows.length ? rows.map(item => {
+        const id = item.id || item._id
+        const user = item.openid ? `wx_${String(item.openid).slice(-8)}` : item.userId
+        return `<tr><td>${time(item.createdAt)}</td><td>${html(item.source)}</td><td>${html(item.page)}</td><td><strong>${html(item.eventName)}</strong></td><td>${statusBadge(item.level)}</td><td>${html(user)}</td><td>${html(item.message || '')}</td><td><button onclick="markResolved('${html(id)}')">${item.status === 'resolved' ? '已处理' : '标记处理'}</button></td></tr>`
+      }).join('') : '<tr><td class="empty" colspan="8">暂无体验事件</td></tr>'
+    }
+
+    window.markResolved = markResolved
+  </script>
+</body>
+</html>

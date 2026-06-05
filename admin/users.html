@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>用户管理 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('users', '用户管理', '管理用户资料、会员状态、封禁状态、使用数据和后台备注。', `
+      <section class="stats">
+        <div class="stat"><div class="stat-label">总用户</div><div id="totalUsers" class="stat-value">0</div><div class="stat-note">user_profiles</div></div>
+        <div class="stat"><div class="stat-label">已完善资料</div><div id="profiledUsers" class="stat-value">0</div><div class="stat-note">头像或昵称</div></div>
+        <div class="stat"><div class="stat-label">会员用户</div><div id="proUsers" class="stat-value">0</div><div class="stat-note">memberLevel = pro</div></div>
+        <div class="stat"><div class="stat-label">已封禁</div><div id="blockedUsers" class="stat-value">0</div><div class="stat-note">status = blocked</div></div>
+      </section>
+      <div class="panel">
+        <div class="panel-head">
+          <div><div class="panel-title">用户列表</div><div class="panel-subtitle">来源：user_profiles，可同步云端后运营。</div></div>
+          <div class="tabs">
+            <button class="tab active" data-filter="all">全部</button>
+            <button class="tab" data-filter="free">免费</button>
+            <button class="tab" data-filter="pro">会员</button>
+            <button class="tab" data-filter="profiled">已完善</button>
+            <button class="tab" data-filter="blocked">已封禁</button>
+          </div>
+        </div>
+        <table><thead><tr><th>用户</th><th>会员</th><th>状态</th><th>生成</th><th>保存</th><th>最近活跃</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+      </div>
+      <div id="userModal" class="modal hidden">
+        <div class="modal-card">
+          <div class="modal-head">
+            <div><div id="modalTitle" class="panel-title">用户详情</div><div id="modalSubtitle" class="panel-subtitle"></div></div>
+            <button id="closeModal" class="btn">关闭</button>
+          </div>
+          <div id="modalBody" class="modal-body"></div>
+        </div>
+      </div>
+    `)
+
+    let activeFilter = 'all'
+    document.getElementById('globalSearch').oninput = render
+    document.querySelectorAll('[data-filter]').forEach((btn) => {
+      btn.onclick = () => {
+        activeFilter = btn.dataset.filter
+        document.querySelectorAll('[data-filter]').forEach((item) => item.classList.toggle('active', item === btn))
+        render()
+      }
+    })
+    document.getElementById('closeModal').onclick = closeUser
+    document.getElementById('userModal').onclick = (event) => {
+      if (event.target.id === 'userModal') closeUser()
+    }
+
+    function render() {
+      const store = getStore()
+      const users = store.user_profiles || []
+      document.getElementById('totalUsers').textContent = users.length
+      document.getElementById('profiledUsers').textContent = users.filter(isProfiled).length
+      document.getElementById('proUsers').textContent = users.filter((user) => user.memberLevel === 'pro').length
+      document.getElementById('blockedUsers').textContent = users.filter((user) => user.status === 'blocked').length
+
+      const q = document.getElementById('globalSearch').value.trim().toLowerCase()
+      const rows = users
+        .filter(matchesFilter)
+        .filter((user) => [user.nickname, user.openid, user.userId, user.memberLevel, user.status, user.adminRemark].join(' ').toLowerCase().includes(q))
+        .sort((a, b) => Number(b.lastLoginAt || b.updatedAt || 0) - Number(a.lastLoginAt || a.updatedAt || 0))
+
+      document.getElementById('rows').innerHTML = rows.length ? rows.map(userRow).join('') : '<tr><td class="empty" colspan="7">暂无用户数据</td></tr>'
+      bindRowActions()
+    }
+
+    function userRow(user) {
+      const key = userKey(user)
+      return `
+        <tr>
+          <td>
+            <div class="user-cell">
+              ${avatar(user)}
+              <div>
+                <strong>${html(user.nickname || '未完善资料')}</strong>
+                <div class="list-label">${html(shortUser(user))}</div>
+              </div>
+            </div>
+          </td>
+          <td>${memberBadge(user.memberLevel)}</td>
+          <td>${user.status === 'blocked' ? '<span class="status failed">已封禁</span>' : '<span class="status success">正常</span>'}</td>
+          <td>${Number(user.generationCount || 0)}</td>
+          <td>${Number(user.savedCount || 0)}</td>
+          <td>${time(user.lastLoginAt || user.updatedAt)}</td>
+          <td class="row-actions">
+            <button data-action="detail" data-user="${html(key)}">详情</button>
+            <button data-action="member" data-user="${html(key)}" data-level="${user.memberLevel === 'pro' ? 'free' : 'pro'}">${user.memberLevel === 'pro' ? '恢复免费' : '设为会员'}</button>
+            <button data-action="status" data-user="${html(key)}" data-status="${user.status === 'blocked' ? 'active' : 'blocked'}">${user.status === 'blocked' ? '解封' : '封禁'}</button>
+          </td>
+        </tr>
+      `
+    }
+
+    function bindRowActions() {
+      document.querySelectorAll('[data-action]').forEach((btn) => {
+        btn.onclick = () => {
+          const action = btn.dataset.action
+          const id = btn.dataset.user
+          if (action === 'detail') openUser(id)
+          if (action === 'member') updateUser(id, { memberLevel: btn.dataset.level })
+          if (action === 'status') updateUser(id, { status: btn.dataset.status, blockReason: btn.dataset.status === 'blocked' ? '后台手动封禁' : '' })
+        }
+      })
+    }
+
+    function openUser(id) {
+      const store = getStore()
+      const user = findUser(id)
+      if (!user) return
+      const related = [user.userId, user.openid, user._id].filter(Boolean)
+      const tasks = store.generation_tasks.filter((task) => related.includes(task.userId) || related.includes(task.openid)).slice(0, 8)
+      const patterns = store.user_patterns.filter((pattern) => related.includes(pattern.userId) || related.includes(pattern.openid)).slice(0, 8)
+      document.getElementById('modalTitle').textContent = user.nickname || '未完善资料用户'
+      document.getElementById('modalSubtitle').textContent = shortUser(user)
+      document.getElementById('modalBody').innerHTML = `
+        <div class="detail-grid">
+          <div class="detail-card">
+            <div class="user-cell large">${avatar(user)}<div><strong>${html(user.nickname || '未完善资料')}</strong><div class="list-label">${html(user.openid || user.userId || '-')}</div></div></div>
+            <div class="form">
+              <div class="form-row"><label>会员等级</label><select id="detailMember"><option value="free">free</option><option value="pro">pro</option></select></div>
+              <div class="form-row"><label>账号状态</label><select id="detailStatus"><option value="active">active</option><option value="blocked">blocked</option></select></div>
+              <div class="form-row"><label>会员到期时间</label><input id="detailExpire" class="input" type="date" value="${dateInput(user.memberExpireAt)}"></div>
+              <div class="form-row"><label>封禁原因</label><input id="detailBlockReason" class="input" value="${html(user.blockReason || '')}" placeholder="仅封禁时填写"></div>
+              <div class="form-row"><label>后台备注</label><textarea id="detailRemark">${html(user.adminRemark || '')}</textarea></div>
+              <button id="saveUserDetail" class="btn btn-primary">保存运营信息</button>
+            </div>
+          </div>
+          <div class="detail-card">
+            <div class="panel-title">使用统计</div>
+            <div class="metric-list">
+              <div><span>生成次数</span><strong>${Number(user.generationCount || 0)}</strong></div>
+              <div><span>保存图纸</span><strong>${Number(user.savedCount || 0)}</strong></div>
+              <div><span>最近登录</span><strong>${time(user.lastLoginAt)}</strong></div>
+              <div><span>资料状态</span><strong>${isProfiled(user) ? '已完善' : '未完善'}</strong></div>
+            </div>
+            <div class="panel-title compact">最近任务</div>
+            ${miniList(tasks, 'taskId', 'patternSize')}
+            <div class="panel-title compact">保存作品</div>
+            ${miniList(patterns, 'taskId', 'size')}
+          </div>
+        </div>
+      `
+      document.getElementById('detailMember').value = user.memberLevel || 'free'
+      document.getElementById('detailStatus').value = user.status || 'active'
+      document.getElementById('saveUserDetail').onclick = () => {
+        const expire = document.getElementById('detailExpire').value
+        updateUser(id, {
+          memberLevel: document.getElementById('detailMember').value,
+          status: document.getElementById('detailStatus').value,
+          memberExpireAt: expire ? new Date(`${expire}T23:59:59`).getTime() : 0,
+          blockReason: document.getElementById('detailBlockReason').value.trim(),
+          adminRemark: document.getElementById('detailRemark').value.trim()
+        }, true)
+      }
+      document.getElementById('userModal').classList.remove('hidden')
+    }
+
+    function closeUser() {
+      document.getElementById('userModal').classList.add('hidden')
+    }
+
+    async function updateUser(id, patch, keepOpen = false) {
+      try {
+        await updateRemoteUser(id, patch)
+      } catch (error) {
+        toast(`云端更新失败：${error.message}`)
+        if (hasAdminApi()) return
+      }
+      updateStore((store) => {
+        const user = findUserInList(store.user_profiles, id)
+        if (user) Object.assign(user, patch, { updatedAt: Date.now() })
+      })
+      addLog('update_user', `${id} 更新用户运营信息`)
+      toast('用户信息已更新')
+      render()
+      if (keepOpen) openUser(id)
+    }
+
+    function matchesFilter(user) {
+      if (activeFilter === 'all') return true
+      if (activeFilter === 'profiled') return isProfiled(user)
+      if (activeFilter === 'blocked') return user.status === 'blocked'
+      return user.memberLevel === activeFilter
+    }
+
+    function findUser(id) {
+      return findUserInList(getStore().user_profiles, id)
+    }
+
+    function findUserInList(users, id) {
+      return (users || []).find((user) => [user.userId, user.openid, user._id].filter(Boolean).includes(id))
+    }
+
+    function userKey(user) {
+      return user.userId || user.openid || user._id || ''
+    }
+
+    function shortUser(user) {
+      const id = user.openid || user.userId || user._id || ''
+      return id ? `wx_${String(id).slice(-8)}` : '-'
+    }
+
+    function isProfiled(user) {
+      return user.profileStatus === 'profiled' || Boolean(user.nickname || user.avatarUrl || user.avatarFileId)
+    }
+
+    function avatar(user) {
+      const src = user.avatarUrl || user.avatarFileId
+      if (src) return `<img class="user-avatar" src="${html(src)}" alt="">`
+      return `<span class="user-avatar placeholder">${html((user.nickname || '豆').slice(0, 1))}</span>`
+    }
+
+    function memberBadge(level) {
+      return level === 'pro' ? '<span class="status pending">会员</span>' : '<span class="status processing">免费</span>'
+    }
+
+    function miniList(rows, idKey, metaKey) {
+      return rows.length ? `<div class="mini-list">${rows.map((row) => `<div><strong>${html(row[idKey] || row._id || '-')}</strong><span>${html(row[metaKey] || '-')} · ${time(row.createdAt)}</span></div>`).join('')}</div>` : '<div class="empty small">暂无记录</div>'
+    }
+
+    function dateInput(value) {
+      const n = Number(value)
+      if (!n) return ''
+      const d = new Date(n)
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+
+    render()
+  </script>
+</body>
+</html>

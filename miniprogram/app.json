@@ -1,0 +1,43 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/create/create",
+    "pages/result/result",
+    "pages/color/color",
+    "pages/draw/draw",
+    "pages/mine/mine"
+  ],
+  "window": {
+    "backgroundColor": "#FFF7D8",
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#FFF7D8",
+    "navigationBarTitleText": "神奇拼豆工厂",
+    "navigationBarTextStyle": "black"
+  },
+  "usingComponents": {
+    "announcement-modal": "/components/announcementModal/index"
+  },
+  "tabBar": {
+    "color": "#7A7F8C",
+    "selectedColor": "#2E3138",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/create/create",
+        "text": "制作"
+      },
+      {
+        "pagePath": "pages/mine/mine",
+        "text": "我的"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json",
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents"
+}

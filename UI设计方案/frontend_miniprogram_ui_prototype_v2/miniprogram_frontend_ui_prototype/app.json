@@ -1,0 +1,36 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/create/create",
+    "pages/result/result",
+    "pages/mine/mine"
+  ],
+  "window": {
+    "navigationBarTitleText": "拼豆图纸",
+    "navigationBarBackgroundColor": "#FFF7D8",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FFF7D8"
+  },
+  "tabBar": {
+    "color": "#7A7F8C",
+    "selectedColor": "#2E3138",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/create/create",
+        "text": "制作"
+      },
+      {
+        "pagePath": "pages/mine/mine",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

@@ -1,0 +1,140 @@
+<view class="container safe-bottom">
+  <view class="page-head">
+    <view class="page-title">照片转图纸</view>
+    <view class="page-desc">神奇拼豆工厂会根据当前画面生成可照着拼的图纸。</view>
+  </view>
+
+  <view class="card upload-card">
+    <view class="step-label">步骤 1</view>
+    <view class="card-title">上传图片</view>
+
+    <view wx:if="{{!imageSelected}}" class="upload-box" bindtap="chooseImage">
+      <view class="upload-icon">📷</view>
+      <view class="upload-title">点击选择图片</view>
+      <view class="upload-desc">宠物、头像、玩偶、表情包效果更好</view>
+    </view>
+
+    <view wx:if="{{imageSelected}}" class="selected-preview">
+      <view class="selected-frame" bindtap="openImageEditor">
+        <image class="selected-image" src="{{editedImagePath || imagePath}}" mode="aspectFit"></image>
+      </view>
+      <view class="selected-tools">
+        <button class="tool-button plain" bindtap="chooseImage">重选</button>
+        <button class="tool-button" bindtap="openImageEditor">重新编辑</button>
+      </view>
+      <view class="selected-tip">生成会严格使用上方确认后的画面</view>
+    </view>
+  </view>
+
+  <view class="card settings-card">
+    <view class="step-label">步骤 2</view>
+    <view class="between">
+      <view class="card-title">推荐参数</view>
+      <text class="tag">新手友好</text>
+    </view>
+
+    <view class="setting-list">
+      <view class="setting-item">
+        <view>
+          <view class="setting-name">品牌色卡</view>
+          <view class="setting-desc">默认使用 Mard 参考色卡</view>
+        </view>
+        <view class="setting-value">{{paletteLabel}}</view>
+      </view>
+
+      <view class="setting-item actionable" bindtap="openSizeSheet">
+        <view>
+          <view class="setting-name">画布尺寸</view>
+          <view class="setting-desc">按项目难度选择画布大小</view>
+        </view>
+        <view class="setting-value">{{selectedSize}}</view>
+      </view>
+
+      <view class="setting-item">
+        <view>
+          <view class="setting-name">AI 去背景</view>
+          <view class="setting-desc">让图纸更干净</view>
+        </view>
+        <switch checked="{{useBackgroundRemoval}}" color="#F8D84A" bindchange="toggleBackgroundRemoval" />
+      </view>
+
+      <view class="setting-item actionable" bindtap="openOutlineSheet">
+        <view>
+          <view class="setting-name">描边增强</view>
+          <view class="setting-desc">提升主体轮廓识别度</view>
+        </view>
+        <view class="setting-value">{{selectedOutlineLabel}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="sheet-mask" wx:if="{{showSizeSheet}}" bindtap="closeSizeSheet"></view>
+  <view class="setting-sheet size-sheet" wx:if="{{showSizeSheet}}">
+    <view class="sheet-handle"></view>
+    <view class="sheet-head">
+      <view class="sheet-title">选择画布尺寸</view>
+      <view class="sheet-close" bindtap="closeSizeSheet">×</view>
+    </view>
+    <view class="size-group-list">
+      <view class="size-group" wx:for="{{sizeGroups}}" wx:key="key" wx:for-item="group">
+        <view class="size-group-head">
+          <view class="size-group-title">{{group.title}}</view>
+          <view class="size-group-desc">{{group.desc}}</view>
+        </view>
+        <view class="option-row size-row">
+          <view
+            wx:for="{{group.options}}"
+            wx:key="*this"
+            wx:for-item="size"
+            class="option-chip size-chip {{(size === selectedSize && !customSizeActive) || (size === '自定义' && customSizeActive) ? 'active' : ''}}"
+            data-type="size"
+            data-group="{{group.key}}"
+            data-value="{{size === '自定义' ? 'custom' : size}}"
+            bindtap="selectOption"
+          >{{size}}</view>
+        </view>
+        <view class="custom-size-row" wx:if="{{group.key === 'pro' && customSizeActive}}">
+          <text>自定义边长</text>
+          <input class="custom-size-input" type="number" value="{{customSize}}" bindinput="updateCustomSize" />
+          <text>格，16-116</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="sheet-mask" wx:if="{{showOutlineSheet}}" bindtap="closeOutlineSheet"></view>
+  <view class="setting-sheet outline-sheet" wx:if="{{showOutlineSheet}}">
+    <view class="sheet-handle"></view>
+    <view class="sheet-head">
+      <view class="sheet-title">选择描边增强</view>
+      <view class="sheet-close" bindtap="closeOutlineSheet">×</view>
+    </view>
+    <view class="outline-list">
+      <view wx:for="{{outlineOptions}}" wx:key="value" class="outline-item {{selectedOutline === item.value ? 'active' : ''}}" data-type="outline" data-value="{{item.value}}" bindtap="selectOption">
+        <view>{{item.label}}</view>
+        <view class="outline-check" wx:if="{{selectedOutline === item.value}}">✓</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-action">
+    <button class="btn-primary {{imageSelected && !generating ? '' : 'disabled'}}" disabled="{{!imageSelected || generating}}" bindtap="startGenerate">{{generating ? generateText : '开始转换'}}</button>
+  </view>
+
+  <canvas canvas-id="patternSourceCanvas" class="pattern-source-canvas"></canvas>
+  <image-edit-modal
+    visible="{{showImageEditor}}"
+    image-path="{{editorSourceImagePath}}"
+    image-width="{{imageWidth}}"
+    image-height="{{imageHeight}}"
+    bind:confirm="onImageEditConfirm"
+    bind:cancel="closeImageEditor"
+    bind:rechoose="rechooseFromEditor"
+    bind:error="onImageEditError"
+  ></image-edit-modal>
+  <announcement-modal
+    visible="{{announcementVisible}}"
+    announcement="{{activeAnnouncement}}"
+    bind:close="closeAnnouncement"
+  ></announcement-modal>
+</view>

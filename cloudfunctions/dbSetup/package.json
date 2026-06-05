@@ -1,0 +1,9 @@
+{
+  "name": "dbSetup",
+  "version": "0.1.0",
+  "main": "index.js",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "wx-server-sdk": "~2.4.0"
+  }
+}

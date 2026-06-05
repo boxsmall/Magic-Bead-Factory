@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>用户反馈 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('feedback', '用户反馈', '记录反馈、问题和处理状态。', `
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">反馈列表</div><div class="panel-subtitle">来源：feedback_items。</div></div></div>
+          <table><thead><tr><th>用户</th><th>评分</th><th>问题类型</th><th>内容</th><th>图片</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">新增反馈</div><div class="panel-subtitle">客服或运营手动录入。</div></div></div>
+          <div class="panel-body form">
+            <div class="form-row"><label>用户 ID</label><input id="userId" class="input"></div>
+            <div class="form-row"><label>类型</label><select id="type"><option>bug</option><option>建议</option><option>投诉</option></select></div>
+            <div class="form-row"><label>反馈内容</label><textarea id="message"></textarea></div>
+            <button id="addFeedback" class="btn btn-primary">添加反馈</button>
+          </div>
+        </div>
+      </section>
+    `)
+    document.getElementById('addFeedback').onclick = async () => {
+      const item = { id: `fb_${Date.now()}`, userId: userId.value.trim(), type: type.value, message: message.value.trim(), status: 'open', createdAt: Date.now() }
+      if (!item.message) return toast('请填写反馈内容')
+      try { await saveRemoteFeedback(item) } catch (error) { toast(`云端保存失败：${error.message}`) }
+      updateStore(store => store.feedback_items.unshift(item))
+      addLog('add_feedback', `新增反馈 ${item.id}`)
+      render()
+    }
+    async function closeFeedback(id) {
+      try { await updateRemoteFeedback(id, { status: 'resolved' }) } catch (error) { toast(`云端更新失败：${error.message}`) }
+      updateStore(store => { const item = store.feedback_items.find(i => String(i.id || i._id) === String(id)); if (item) item.status = 'resolved' })
+      addLog('close_feedback', `关闭反馈 ${id}`)
+      render()
+    }
+    window.closeFeedback = closeFeedback
+    function render() {
+      const rows = getStore().feedback_items
+      document.getElementById('rows').innerHTML = rows.length ? rows.map(item => `
+        <tr>
+          <td>${html(item.openid ? `wx_${String(item.openid).slice(-8)}` : item.userId)}</td>
+          <td>${html(ratingLabel(item.rating || item.type))}</td>
+          <td>${html((item.problemTypes || []).join('、'))}</td>
+          <td>${html(item.content || item.message || '')}<div class="muted">${html(item.contact || '')}</div></td>
+          <td>${(item.images || []).map(img => `<a href="${html(img.url || img.fileId)}" target="_blank">图片</a>`).join(' ')}</td>
+          <td>${statusBadge(item.status)}</td>
+          <td>${time(item.createdAt)}</td>
+          <td><button onclick="closeFeedback('${html(item.id || item._id)}')">已解决</button></td>
+        </tr>
+      `).join('') : '<tr><td class="empty" colspan="8">暂无反馈</td></tr>'
+    }
+    function ratingLabel(value) {
+      return ({ good: '很满意', normal: '一般', bad: '不满意' })[value] || value || '-'
+    }
+    render()
+  </script>
+</body>
+</html>

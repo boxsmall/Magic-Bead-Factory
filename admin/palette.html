@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>色卡管理 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('palette', '色卡管理', '导入、查看和维护参考色卡。', `
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">色卡列表</div><div class="panel-subtitle">支持导入 palette_colors JSON。</div></div><button id="exportPalette" class="btn">导出色卡</button></div>
+          <table><thead><tr><th>色号</th><th>颜色</th><th>HEX</th><th>色系</th><th>推荐</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">新增色号</div><div class="panel-subtitle">写入本地后台色卡库。</div></div></div>
+          <div class="panel-body form">
+            <div class="form-row"><label>色号</label><input id="code" class="input"></div>
+            <div class="form-row"><label>名称</label><input id="name" class="input"></div>
+            <div class="form-row"><label>HEX</label><input id="hex" class="input" value="#FFFFFF"></div>
+            <button id="addColor" class="btn btn-primary">添加色号</button>
+          </div>
+        </div>
+      </section>
+    `)
+    document.getElementById('globalSearch').oninput = render
+    document.getElementById('exportPalette').onclick = () => downloadJson('palette_colors.json', getStore().palette_colors)
+    document.getElementById('addColor').onclick = async () => {
+      const color = { code: code.value.trim(), name: name.value.trim() || code.value.trim(), hex: hex.value.trim(), recommended: true, createdAt: Date.now() }
+      if (!color.code || !/^#[0-9a-f]{6}$/i.test(color.hex)) return toast('请填写色号和正确 HEX')
+      try { await saveRemotePaletteColor(color) } catch (error) { toast(`云端保存失败：${error.message}`) }
+      updateStore(store => { store.palette_colors = dedupe(store.palette_colors.concat(color), 'palette_colors') })
+      addLog('add_color', `新增色号 ${color.code}`)
+      render()
+    }
+    function render() {
+      const q = document.getElementById('globalSearch').value.trim().toLowerCase()
+      const rows = getStore().palette_colors.filter(color => [color.code, color.name, color.hex, color.family].join(' ').toLowerCase().includes(q))
+      document.getElementById('rows').innerHTML = rows.length ? rows.map(color => `
+        <tr><td><strong>${html(color.code)}</strong></td><td><span class="swatch" style="background:${html(color.hex)}"></span>${html(color.name)}</td><td>${html(color.hex)}</td><td>${html(color.family || '-')}</td><td>${color.recommended ? statusBadge('success') : statusBadge('pending')}</td></tr>
+      `).join('') : '<tr><td class="empty" colspan="5">暂无色卡数据</td></tr>'
+    }
+    render()
+  </script>
+</body>
+</html>

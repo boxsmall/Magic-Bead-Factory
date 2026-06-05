@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>公告管理 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('announcements', '公告管理', '配置小程序内公告、展示页面和展示频率。', `
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">公告列表</div><div class="panel-subtitle">来源：app_announcements。</div></div></div>
+          <table><thead><tr><th>标题</th><th>状态</th><th>页面</th><th>规则</th><th>优先级</th><th>有效期</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">新建/编辑公告</div><div class="panel-subtitle">保存后小程序下次进入读取。</div></div></div>
+          <div class="panel-body form">
+            <input id="editingId" type="hidden">
+            <div class="form-row"><label>标题</label><input id="title" class="input" maxlength="40"></div>
+            <div class="form-row"><label>内容</label><textarea id="content" maxlength="600"></textarea></div>
+            <div class="form-row"><label>状态</label><select id="status"><option value="active">启用</option><option value="disabled">停用</option></select></div>
+            <div class="form-row"><label>展示页面</label><select id="targetPage"><option value="all">全部</option><option value="index">首页</option><option value="create">制作页</option><option value="mine">我的页</option><option value="result">结果页</option></select></div>
+            <div class="form-row"><label>展示规则</label><select id="showRule"><option value="once">仅一次</option><option value="daily">每天一次</option><option value="every_launch">每次进入</option></select></div>
+            <div class="form-row"><label>优先级</label><input id="priority" class="input" type="number" value="10"></div>
+            <div class="form-row"><label>按钮文案</label><input id="buttonText" class="input" value="知道了"></div>
+            <div class="form-row"><label>跳转地址</label><input id="buttonUrl" class="input" placeholder="/pages/create/create，可为空"></div>
+            <button id="saveBtn" class="btn btn-primary">保存公告</button>
+            <button id="resetBtn" class="btn">清空表单</button>
+          </div>
+        </div>
+      </section>
+    `)
+
+    document.getElementById('saveBtn').onclick = saveAnnouncement
+    document.getElementById('resetBtn').onclick = resetForm
+    render()
+
+    async function saveAnnouncement() {
+      const id = editingId.value || `ann_${Date.now()}`
+      const item = {
+        id,
+        title: title.value.trim(),
+        content: content.value.trim(),
+        status: status.value,
+        type: 'modal',
+        targetPage: targetPage.value,
+        showRule: showRule.value,
+        priority: Number(priority.value || 0),
+        buttonText: buttonText.value.trim() || '知道了',
+        buttonUrl: buttonUrl.value.trim(),
+        updatedAt: Date.now()
+      }
+      if (!item.title || !item.content) return toast('请填写标题和内容')
+      try { await saveRemoteAnnouncement(item) } catch (error) { toast(`云端保存失败：${error.message}`) }
+      updateStore(store => {
+        const index = store.app_announcements.findIndex(row => (row.id || row._id) === id)
+        if (index >= 0) store.app_announcements[index] = { ...store.app_announcements[index], ...item }
+        else store.app_announcements.unshift({ ...item, createdAt: Date.now() })
+      })
+      addLog('save_announcement', `保存公告 ${id}`)
+      resetForm()
+      render()
+    }
+
+    function editAnnouncement(id) {
+      const item = getStore().app_announcements.find(row => String(row.id || row._id) === String(id))
+      if (!item) return
+      editingId.value = item.id || item._id
+      title.value = item.title || ''
+      content.value = item.content || ''
+      status.value = item.status || 'active'
+      targetPage.value = item.targetPage || 'all'
+      showRule.value = item.showRule || 'once'
+      priority.value = Number(item.priority || 0)
+      buttonText.value = item.buttonText || '知道了'
+      buttonUrl.value = item.buttonUrl || ''
+    }
+
+    async function toggleAnnouncement(id) {
+      const item = getStore().app_announcements.find(row => String(row.id || row._id) === String(id))
+      if (!item) return
+      const nextStatus = item.status === 'active' ? 'disabled' : 'active'
+      try { await updateRemoteAnnouncement(item.id || item._id, { status: nextStatus }) } catch (error) { toast(`云端更新失败：${error.message}`) }
+      updateStore(store => { const row = store.app_announcements.find(i => String(i.id || i._id) === String(id)); if (row) row.status = nextStatus })
+      render()
+    }
+
+    async function removeAnnouncement(id) {
+      if (!confirm('确认删除这条公告？')) return
+      try { await deleteRemoteAnnouncement(id) } catch (error) { toast(`云端删除失败：${error.message}`) }
+      updateStore(store => { store.app_announcements = store.app_announcements.filter(row => String(row.id || row._id) !== String(id)) })
+      render()
+    }
+
+    function resetForm() {
+      editingId.value = ''
+      title.value = ''
+      content.value = ''
+      status.value = 'active'
+      targetPage.value = 'all'
+      showRule.value = 'once'
+      priority.value = 10
+      buttonText.value = '知道了'
+      buttonUrl.value = ''
+    }
+
+    function render() {
+      const rows = getStore().app_announcements.slice().sort((a, b) => Number(b.priority || 0) - Number(a.priority || 0))
+      document.getElementById('rows').innerHTML = rows.length ? rows.map(item => {
+        const id = item.id || item._id
+        return `<tr><td><strong>${html(item.title)}</strong></td><td>${statusBadge(item.status)}</td><td>${html(item.targetPage || 'all')}</td><td>${html(item.showRule || 'once')}</td><td>${html(item.priority || 0)}</td><td>${time(item.startAt)} - ${time(item.endAt)}</td><td><button onclick="editAnnouncement('${html(id)}')">编辑</button><button onclick="toggleAnnouncement('${html(id)}')">${item.status === 'active' ? '停用' : '启用'}</button><button onclick="removeAnnouncement('${html(id)}')">删除</button></td></tr>`
+      }).join('') : '<tr><td class="empty" colspan="7">暂无公告</td></tr>'
+    }
+
+    window.editAnnouncement = editAnnouncement
+    window.toggleAnnouncement = toggleAnnouncement
+    window.removeAnnouncement = removeAnnouncement
+  </script>
+</body>
+</html>

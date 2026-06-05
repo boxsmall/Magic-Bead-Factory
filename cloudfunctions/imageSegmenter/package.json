@@ -1,0 +1,12 @@
+{
+  "name": "imageSegmenter",
+  "version": "0.1.0",
+  "main": "index.js",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@alicloud/imageseg20191230": "^4.0.0",
+    "@alicloud/openapi-client": "^0.4.14",
+    "@alicloud/tea-util": "^1.4.10",
+    "wx-server-sdk": "~2.4.0"
+  }
+}

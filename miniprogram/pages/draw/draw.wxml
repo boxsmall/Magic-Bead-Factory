@@ -1,0 +1,68 @@
+<view class="container safe-bottom">
+  <view class="card tool-head">
+    <view>
+      <view class="card-title">画豆图</view>
+      <view class="card-subtitle">画笔拖动上色，填充可一键填满闭合区域。</view>
+    </view>
+    <view class="current-color" style="background: {{currentColor.hex}}; color: {{currentTextColor}};">{{currentColor.code}}</view>
+  </view>
+
+  <view class="card option-card">
+    <view class="option-label">画布尺寸</view>
+    <view class="size-row">
+      <view
+        wx:for="{{sizeOptions}}"
+        wx:key="value"
+        class="size-chip {{gridSize === item.value ? 'active' : ''}}"
+        bindtap="selectSize"
+        data-size="{{item.value}}"
+      >{{item.label}}</view>
+    </view>
+    <view class="option-label tool-label">工具</view>
+    <view class="tool-row">
+      <view class="tool-chip {{toolMode === 'brush' ? 'active' : ''}}" bindtap="selectTool" data-tool="brush">画笔</view>
+      <view class="tool-chip {{toolMode === 'fill' ? 'active' : ''}}" bindtap="selectTool" data-tool="fill">填充</view>
+    </view>
+  </view>
+
+  <view class="draw-board-card">
+    <view
+      class="draw-board"
+      style="width: {{boardSize}}px; height: {{boardSize}}px; grid-template-columns: repeat({{gridSize}}, 1fr); grid-template-rows: repeat({{gridSize}}, 1fr);"
+      bindtouchstart="onBoardTouchStart"
+      catchtouchmove="onBoardTouchMove"
+      bindtouchend="onBoardTouchEnd"
+      bindtap="onBoardTap"
+    >
+      <view
+        wx:for="{{grid}}"
+        wx:key="index"
+        class="draw-cell"
+        style="background: {{item.color}};"
+      ></view>
+    </view>
+  </view>
+
+  <view class="card palette-card">
+    <view class="option-label">常用色号</view>
+    <scroll-view class="palette-scroll" scroll-x enable-flex>
+      <view class="palette-row">
+        <view
+          wx:for="{{paletteColors}}"
+          wx:key="code"
+          class="palette-item {{currentColor.code === item.code ? 'active' : ''}}"
+          bindtap="selectColor"
+          data-code="{{item.code}}"
+        >
+          <view class="palette-swatch" style="background: {{item.hex}};"></view>
+          <view class="palette-code">{{item.code}}</view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="draw-actions">
+    <button class="btn-secondary" bindtap="clearBoard">清空</button>
+    <button class="btn-primary" bindtap="generatePattern">生成图纸</button>
+  </view>
+</view>

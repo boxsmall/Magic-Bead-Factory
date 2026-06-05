@@ -1,0 +1,122 @@
+<view class="container mine-page safe-bottom">
+  <view class="account-card">
+    <view class="account-top">
+      <button class="avatar-button" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" loading="{{savingProfile}}">
+        <image wx:if="{{userSummary.avatarUrl}}" class="avatar-img" src="{{userSummary.avatarUrl}}" mode="aspectFill"></image>
+        <text wx:else class="avatar-text">豆</text>
+      </button>
+      <view class="account-main">
+        <view class="account-name">{{userSummary.nickname || '未设置昵称'}}</view>
+        <view class="account-tags">
+          <text class="tag">{{userSummary.memberLabel}}</text>
+          <text class="tag tag-green">{{syncStatusText}}</text>
+          <text class="tag {{userSummary.status === 'blocked' ? 'tag-danger' : 'tag-soft'}}">{{userSummary.statusLabel}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="profile-editor">
+      <input class="nickname-input" type="nickname" value="{{profileFormNickname}}" placeholder="填写微信昵称" bindinput="onNicknameInput" maxlength="24" />
+      <view class="save-profile {{savingProfile ? 'disabled' : ''}}" bindtap="saveProfile">{{savingProfile ? '保存中' : '保存'}}</view>
+    </view>
+
+    <view class="usage-panel">
+      <view class="usage-item">
+        <view class="usage-value">{{userSummary.generationCount}}</view>
+        <view class="usage-label">生成</view>
+      </view>
+      <view class="usage-divider"></view>
+      <view class="usage-item">
+        <view class="usage-value">{{userSummary.savedCount}}</view>
+        <view class="usage-label">保存</view>
+      </view>
+      <view class="usage-divider"></view>
+      <view class="usage-item">
+        <view class="usage-value">{{userSummary.profileStatus === 'profiled' ? '已完善' : '未完善'}}</view>
+        <view class="usage-label">资料</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="quick-grid">
+    <navigator class="quick-card primary" url="/pages/create/create" open-type="switchTab">
+      <view class="quick-icon">图</view>
+      <view>
+        <view class="quick-title">照片转图纸</view>
+        <view class="quick-desc">上传图片生成拼豆图纸</view>
+      </view>
+    </navigator>
+    <navigator class="quick-card" url="/pages/draw/draw">
+      <view class="quick-icon">画</view>
+      <view>
+        <view class="quick-title">画豆图</view>
+        <view class="quick-desc">手动画格制作图纸</view>
+      </view>
+    </navigator>
+  </view>
+
+  <view class="section-head">
+    <view>
+      <view class="section-title">历史图纸</view>
+      <view class="section-subtitle">{{patterns.length}} 张已保存</view>
+    </view>
+  </view>
+  <view class="pattern-panel">
+    <view class="pattern-item" wx:for="{{patterns}}" wx:key="id" bindtap="openPattern" data-id="{{item.id}}">
+      <view class="pattern-thumb">{{item.icon}}</view>
+      <view class="pattern-main">
+        <view class="pattern-title">{{item.title}}</view>
+        <view class="pattern-meta">{{item.size}} · {{item.colors}} 色 · {{item.date}}</view>
+      </view>
+      <view class="pattern-action">{{item.taskId ? '查看' : '失效'}}</view>
+    </view>
+    <view wx:if="{{patterns.length === 0}}" class="empty-card">
+      <view class="empty-title">还没有保存的图纸</view>
+      <view class="empty-desc">生成结果页点击保存后，会出现在这里。</view>
+      <navigator url="/pages/create/create" open-type="switchTab" class="empty-action">去制作</navigator>
+    </view>
+  </view>
+
+  <view class="section-head">
+    <view>
+      <view class="section-title">账户设置</view>
+      <view class="section-subtitle">默认参数和常用入口</view>
+    </view>
+  </view>
+  <view class="setting-card">
+    <view class="setting-row">
+      <view>
+        <view class="setting-name">默认色卡</view>
+        <view class="setting-desc">照片转图纸时默认使用</view>
+      </view>
+      <view class="setting-value">Mard</view>
+    </view>
+    <view class="setting-row">
+      <view>
+        <view class="setting-name">默认尺寸</view>
+        <view class="setting-desc">适合大多数头像和宠物图</view>
+      </view>
+      <view class="setting-value">50×50</view>
+    </view>
+    <navigator class="setting-row" url="/pages/draw/draw">
+      <view>
+        <view class="setting-name">画豆图</view>
+        <view class="setting-desc">完整像素编辑器</view>
+      </view>
+      <view class="setting-value">进入</view>
+    </navigator>
+    <view class="setting-row" bindtap="openHelpFeedback">
+      <view>
+        <view class="setting-name">帮助与反馈</view>
+        <view class="setting-desc">常见问题、生成问题和联系方式</view>
+      </view>
+      <view class="setting-value">查看</view>
+    </view>
+  </view>
+
+  <announcement-modal
+    visible="{{announcementVisible}}"
+    announcement="{{activeAnnouncement}}"
+    bind:close="closeAnnouncement"
+  ></announcement-modal>
+</view>

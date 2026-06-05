@@ -1,0 +1,63 @@
+<view class="container safe-bottom">
+  <view class="result-head card">
+    <view class="between">
+      <view>
+        <view class="status-title">生成成功</view>
+        <view class="status-desc">Mard · 64×64 · 43 色 · 4096 颗</view>
+      </view>
+      <text class="tag tag-green">可导出</text>
+    </view>
+  </view>
+
+  <view class="tab-card">
+    <view class="tabs">
+      <view class="tab {{activeTab === 'origin' ? 'active' : ''}}" bindtap="switchTab" data-tab="origin">原图</view>
+      <view class="tab {{activeTab === 'preview' ? 'active' : ''}}" bindtap="switchTab" data-tab="preview">效果图</view>
+      <view class="tab {{activeTab === 'pattern' ? 'active' : ''}}" bindtap="switchTab" data-tab="pattern">图纸</view>
+    </view>
+
+    <view class="pattern-preview">
+      <view class="pattern-grid">
+        <view wx:for="{{grid}}" wx:key="index" class="grid-cell" style="background: {{item.color}};">{{item.code}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="section-title">制作信息</view>
+  <view class="metric-grid">
+    <view class="metric-card">
+      <view class="metric-label">尺寸</view>
+      <view class="metric-value">64×64</view>
+    </view>
+    <view class="metric-card">
+      <view class="metric-label">总豆数</view>
+      <view class="metric-value">4096</view>
+    </view>
+    <view class="metric-card">
+      <view class="metric-label">颜色</view>
+      <view class="metric-value">43 色</view>
+    </view>
+    <view class="metric-card">
+      <view class="metric-label">难度</view>
+      <view class="metric-value">较难</view>
+    </view>
+  </view>
+
+  <view class="section-title">材料统计</view>
+  <view class="material-list">
+    <view class="material-item" wx:for="{{materials}}" wx:key="code">
+      <view class="swatch" style="background: {{item.hex}};"></view>
+      <view class="material-main">
+        <view class="material-code">{{item.code}}</view>
+        <view class="material-name">{{item.name}}</view>
+      </view>
+      <view class="material-count">{{item.count}} 颗</view>
+    </view>
+  </view>
+
+  <view class="bottom-bar">
+    <button class="btn-secondary" bindtap="regenerate">重新生成</button>
+    <button class="btn-secondary" bindtap="exportPNG">导出 PNG</button>
+    <button class="btn-primary" bindtap="exportPDF">导出 PDF</button>
+  </view>
+</view>

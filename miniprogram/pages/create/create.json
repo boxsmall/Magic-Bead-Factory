@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "照片转图纸",
+  "usingComponents": {
+    "image-edit-modal": "/components/imageEditModal/index"
+  }
+}

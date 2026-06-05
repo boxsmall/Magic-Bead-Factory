@@ -1,0 +1,75 @@
+<view class="container safe-bottom">
+  <view class="page-head">
+    <view class="page-title">照片转图纸</view>
+    <view class="page-desc">选择图片后，系统会自动去背景并生成拼豆图纸。</view>
+  </view>
+
+  <view class="card upload-card">
+    <view class="step-label">步骤 1</view>
+    <view class="card-title">上传图片</view>
+    <view class="upload-box" bindtap="chooseImage">
+      <view class="upload-icon">📷</view>
+      <view class="upload-title">{{imageSelected ? '已选择图片' : '点击选择图片'}}</view>
+      <view class="upload-desc">宠物、头像、玩偶、表情包效果更好</view>
+    </view>
+  </view>
+
+  <view class="card settings-card">
+    <view class="step-label">步骤 2</view>
+    <view class="between">
+      <view class="card-title">推荐参数</view>
+      <text class="tag">新手友好</text>
+    </view>
+
+    <view class="setting-list">
+      <view class="setting-item">
+        <view>
+          <view class="setting-name">品牌色卡</view>
+          <view class="setting-desc">默认使用 Mard 参考色卡</view>
+        </view>
+        <view class="setting-value">Mard 244 色</view>
+      </view>
+
+      <view class="setting-item">
+        <view>
+          <view class="setting-name">画布尺寸</view>
+          <view class="setting-desc">热门尺寸，适合头像/宠物</view>
+        </view>
+        <view class="setting-value">50×50</view>
+      </view>
+
+      <view class="setting-item">
+        <view>
+          <view class="setting-name">颜色数量</view>
+          <view class="setting-desc">效果与制作难度平衡</view>
+        </view>
+        <view class="setting-value">24 色</view>
+      </view>
+
+      <view class="setting-item">
+        <view>
+          <view class="setting-name">AI 去背景</view>
+          <view class="setting-desc">让图纸更干净</view>
+        </view>
+        <switch checked color="#F8D84A" />
+      </view>
+
+      <view class="setting-item">
+        <view>
+          <view class="setting-name">描边增强</view>
+          <view class="setting-desc">提升主体轮廓识别度</view>
+        </view>
+        <view class="setting-value">轻微</view>
+      </view>
+    </view>
+
+    <view class="advanced" bindtap="showAdvanced">
+      <text>展开专业设置</text>
+      <text>›</text>
+    </view>
+  </view>
+
+  <view class="bottom-action">
+    <button class="btn-primary" bindtap="startGenerate">开始转换</button>
+  </view>
+</view>

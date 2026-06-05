@@ -1,0 +1,76 @@
+.announcement-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 60;
+  background: rgba(20, 22, 28, .48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx;
+  box-sizing: border-box;
+}
+
+.announcement-card {
+  width: 100%;
+  max-height: 78vh;
+  background: #FFFFFF;
+  border-radius: 32rpx;
+  padding: 30rpx;
+  box-sizing: border-box;
+  box-shadow: 0 24rpx 70rpx rgba(0, 0, 0, .18);
+}
+
+.announcement-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.announcement-badge {
+  display: inline-flex;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #FFF1A3;
+  color: #806700;
+  font-size: 22rpx;
+  font-weight: 900;
+}
+
+.announcement-close {
+  width: 58rpx;
+  height: 58rpx;
+  color: #7A7F8C;
+  font-size: 50rpx;
+  line-height: 58rpx;
+  text-align: center;
+}
+
+.announcement-title {
+  margin-top: 22rpx;
+  color: #2E3138;
+  font-size: 38rpx;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.announcement-content {
+  margin-top: 18rpx;
+  max-height: 46vh;
+  color: #5C6370;
+  font-size: 28rpx;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.announcement-button {
+  margin-top: 26rpx;
+  height: 82rpx;
+  border-radius: 24rpx;
+  background: #F8D84A;
+  color: #2F2A12;
+  font-size: 30rpx;
+  font-weight: 900;
+}

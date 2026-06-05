@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>拼豆图纸后台管理 - UI 原型 v2</title>
+  <style>
+    :root {
+      --bg: #f6f3ea;
+      --panel: #ffffff;
+      --ink: #2e3138;
+      --muted: #6f7482;
+      --line: #e8e2d3;
+      --yellow: #f8d84a;
+      --green: #5f8d4e;
+      --red: #ff6b4a;
+      --blue: #5b8def;
+      --nav: #262922;
+      --shadow: 0 18px 42px rgba(69, 61, 37, .10);
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at 85% 0%, rgba(248,216,74,.28), transparent 30%), var(--bg);
+      min-height: 100vh;
+    }
+    .app { display: grid; grid-template-columns: 258px 1fr; min-height: 100vh; }
+    aside {
+      background: linear-gradient(180deg, #252820 0%, #303428 100%);
+      color: #f7f2df; padding: 24px 18px; position: sticky; top: 0; height: 100vh;
+    }
+    .logo { display:flex; align-items:center; gap:12px; font-weight:900; font-size:20px; margin-bottom:28px; }
+    .logo-mark {
+      width:40px;height:40px;border-radius:14px;background:var(--yellow);
+      display:grid;grid-template-columns:repeat(3,7px);grid-template-rows:repeat(3,7px);gap:2px;place-content:center;
+      box-shadow:inset -7px -7px 0 rgba(0,0,0,.08);
+    }
+    .logo-mark i{width:7px;height:7px;border-radius:50%;background:#292513;}
+    .nav-group-title{color:rgba(247,242,223,.48);font-size:12px;font-weight:800;letter-spacing:.08em;margin:22px 12px 8px;}
+    .nav-item{display:flex;align-items:center;gap:12px;padding:13px 14px;color:rgba(247,242,223,.78);text-decoration:none;border-radius:15px;margin-bottom:6px;font-weight:700;}
+    .nav-item.active{background:rgba(248,216,74,.16);color:#fff4b3;box-shadow:inset 3px 0 0 var(--yellow);}
+    main{padding:24px 28px 42px;overflow:hidden;}
+    .topbar{height:66px;display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+    .topbar h1{margin:0;font-size:28px;letter-spacing:-.04em;}
+    .topbar p{margin:6px 0 0;color:var(--muted);font-size:14px;}
+    .toolbar{display:flex;align-items:center;gap:12px;}
+    .search{width:280px;height:44px;border:1px solid var(--line);border-radius:14px;padding:0 15px;background:#fff;color:var(--ink);outline:none;}
+    .btn{border:none;min-height:44px;padding:0 16px;border-radius:14px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;}
+    .btn-primary{background:var(--yellow);color:#2f2a12;box-shadow:0 12px 22px rgba(232,188,26,.20);}
+    .btn-secondary{background:#fff;border:1px solid var(--line);color:var(--ink);}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px;}
+    .stat-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);position:relative;overflow:hidden;}
+    .stat-card::after{content:"";position:absolute;right:-20px;top:-20px;width:90px;height:90px;border-radius:28px;background:repeating-linear-gradient(45deg,rgba(248,216,74,.22) 0 8px,transparent 8px 16px);transform:rotate(14deg);}
+    .label{color:var(--muted);font-weight:700;font-size:13px;}
+    .value{font-size:34px;font-weight:900;margin-top:8px;letter-spacing:-.04em;}
+    .trend{margin-top:8px;font-size:12px;font-weight:800;color:var(--green);}
+    .layout{display:grid;grid-template-columns:1.36fr .64fr;gap:18px;align-items:start;}
+    .panel{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden;}
+    .panel-head{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;}
+    .panel-title{font-size:18px;font-weight:900;}
+    .panel-subtitle{color:var(--muted);font-size:13px;margin-top:4px;}
+    .tabs{display:flex;gap:6px;background:#f1eee5;padding:5px;border-radius:14px;}
+    .tabs span{padding:8px 11px;border-radius:10px;color:var(--muted);font-weight:800;font-size:13px;}
+    .tabs .active{background:#fff;color:var(--ink);box-shadow:0 6px 14px rgba(0,0,0,.07);}
+    table{width:100%;border-collapse:collapse;font-size:14px;}
+    th{text-align:left;color:var(--muted);font-size:12px;letter-spacing:.02em;background:#fbfaf5;padding:13px 16px;border-bottom:1px solid var(--line);}
+    td{padding:15px 16px;border-bottom:1px solid #f0eadc;vertical-align:middle;}
+    tr:hover td{background:#fffdf6;}
+    .status{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:12px;border-radius:999px;padding:6px 9px;}
+    .status.success{background:#eaf4e7;color:var(--green);}
+    .status.processing{background:#eef4ff;color:var(--blue);}
+    .status.failed{background:#fff0eb;color:var(--red);}
+    .status.pending{background:#fff6c4;color:#9a7a02;}
+    .thumb{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#f8d84a,#ffb7a0);display:grid;place-items:center;font-weight:900;color:#3a3011;}
+    .table-user{display:flex;align-items:center;gap:10px;}
+    .side-stack{display:grid;gap:18px;}
+    .upload-box{padding:20px;}
+    .drop{border:2px dashed #d7cfb8;background:#fffdf6;border-radius:20px;min-height:156px;display:grid;place-items:center;text-align:center;color:var(--muted);padding:18px;}
+    .drop strong{display:block;color:var(--ink);font-size:17px;margin-bottom:7px;}
+    .config-list{padding:8px 20px 20px;display:grid;gap:10px;}
+    .config-item{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:16px;background:#fbfaf5;border:1px solid #f0eadc;gap:14px;}
+    .config-item span:first-child{color:var(--muted);font-weight:700;}
+    .pill{padding:6px 10px;border-radius:999px;font-size:12px;font-weight:900;background:#fff2a8;color:#806700;white-space:nowrap;}
+    .two-panels{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px;}
+    .color-dot{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.08);display:inline-block;vertical-align:middle;margin-right:8px;}
+    .footer-note{color:var(--muted);font-size:12px;padding:16px 20px;background:#fbfaf5;border-top:1px solid var(--line);}
+    @media(max-width:1080px){.app{grid-template-columns:1fr;}aside{display:none;}.layout,.two-panels,.stats{grid-template-columns:1fr;}.toolbar{display:none;}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="logo"><div class="logo-mark"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span>拼豆后台</span></div>
+      <div class="nav-group-title">管理</div>
+      <a class="nav-item active" href="#">🏠 工作台</a>
+      <a class="nav-item" href="#">🧩 生成任务</a>
+      <a class="nav-item" href="#">🎨 色卡管理</a>
+      <a class="nav-item" href="#">📄 图纸文件</a>
+      <a class="nav-item" href="#">🛡 内容安全</a>
+      <div class="nav-group-title">系统</div>
+      <a class="nav-item" href="#">👤 用户管理</a>
+      <a class="nav-item" href="#">🔌 API 配置</a>
+      <a class="nav-item" href="#">📊 日志监控</a>
+      <a class="nav-item" href="#">⚙️ 系统设置</a>
+    </aside>
+    <main>
+      <div class="topbar">
+        <div><h1>工作台</h1><p>后台为 PC 管理台；小程序前端请使用 WXML/WXSS 原型包。</p></div>
+        <div class="toolbar"><input class="search" placeholder="搜索任务、用户、色号..." /><button class="btn btn-secondary">导出数据</button><button class="btn btn-primary">上传色卡</button></div>
+      </div>
+      <section class="stats">
+        <div class="stat-card"><div class="label">今日生成任务</div><div class="value">326</div><div class="trend">成功率 96.4%</div></div>
+        <div class="stat-card"><div class="label">Mard 色号</div><div class="value">244</div><div class="trend">v2 已启用</div></div>
+        <div class="stat-card"><div class="label">平均耗时</div><div class="value">11.8s</div><div class="trend">64×64 平均 15.2s</div></div>
+        <div class="stat-card"><div class="label">去背景调用</div><div class="value">281</div><div class="trend">缓存命中 18%</div></div>
+      </section>
+      <section class="layout">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">生成任务</div><div class="panel-subtitle">按状态跟踪每次图片转图纸流程。</div></div><div class="tabs"><span class="active">全部</span><span>成功</span><span>处理中</span><span>失败</span></div></div>
+          <table>
+            <thead><tr><th>任务</th><th>用户</th><th>参数</th><th>状态</th><th>耗时</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td><div class="table-user"><div class="thumb">猫</div><strong>T20260528-001</strong></div></td><td>用户 1028</td><td>64×64 · 43 色 · Mard</td><td><span class="status success">● 成功</span></td><td>14.6s</td><td>查看 / 下载</td></tr>
+              <tr><td><div class="table-user"><div class="thumb">娃</div><strong>T20260528-002</strong></div></td><td>用户 1031</td><td>50×50 · 24 色 · Mard</td><td><span class="status processing">● 处理中</span></td><td>8.2s</td><td>查看</td></tr>
+              <tr><td><div class="table-user"><div class="thumb">狗</div><strong>T20260528-003</strong></div></td><td>用户 1035</td><td>32×32 · 18 色 · Mard</td><td><span class="status failed">● 去背景失败</span></td><td>5.1s</td><td>重试 / 原图生成</td></tr>
+            </tbody>
+          </table>
+          <div class="footer-note">失败任务需记录失败环节：内容安全、去背景、图纸生成、PDF 导出。</div>
+        </div>
+        <div class="side-stack">
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">色卡导入</div><div class="panel-subtitle">支持 CSV / JSON / XLSX。</div></div></div>
+            <div class="upload-box"><div class="drop"><div><strong>拖拽色卡文件到这里</strong><span>或点击上传 Mark/Mard 色卡文件</span><div style="margin-top:14px;"><button class="btn btn-primary">选择文件</button></div></div></div></div>
+            <div class="config-list">
+              <div class="config-item"><span>当前默认色卡</span><strong>Mard 参考色卡</strong></div>
+              <div class="config-item"><span>启用色号</span><strong>244 / 244</strong></div>
+              <div class="config-item"><span>授权备注</span><span class="pill">参考色卡</span></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">系统状态</div><div class="panel-subtitle">去背景、PDF、内容安全。</div></div></div>
+            <div class="config-list">
+              <div class="config-item"><span>阿里云通用分割</span><span class="status success">● 正常</span></div>
+              <div class="config-item"><span>PDF 生成服务</span><span class="status success">● 正常</span></div>
+              <div class="config-item"><span>内容安全检测</span><span class="status success">● 正常</span></div>
+              <div class="config-item"><span>任务队列</span><span class="status processing">● 7 个排队</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="two-panels">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">色卡数据</div><div class="panel-subtitle">后台导入后用于 LAB 色差匹配。</div></div><button class="btn btn-secondary">管理全部</button></div>
+          <table>
+            <thead><tr><th>色号</th><th>颜色</th><th>HEX</th><th>色系</th><th>推荐</th></tr></thead>
+            <tbody>
+              <tr><td><strong>A1</strong></td><td><span class="color-dot" style="background:#fff5c5;"></span>奶白黄</td><td>#FFF5C5</td><td>yellow</td><td><span class="status success">是</span></td></tr>
+              <tr><td><strong>B7</strong></td><td><span class="color-dot" style="background:#4ab38b;"></span>薄荷绿</td><td>#4AB38B</td><td>green</td><td><span class="status success">是</span></td></tr>
+              <tr><td><strong>P12</strong></td><td><span class="color-dot" style="background:#ef9aa8;"></span>新增粉</td><td>#EF9AA8</td><td>pink</td><td><span class="status pending">新增</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">小程序端能力</div><div class="panel-subtitle">前端已改为微信小程序结构。</div></div></div>
+          <div class="config-list">
+            <div class="config-item"><span>首页</span><strong>pages/index</strong></div>
+            <div class="config-item"><span>制作页</span><strong>pages/create</strong></div>
+            <div class="config-item"><span>结果页</span><strong>pages/result</strong></div>
+            <div class="config-item"><span>我的页</span><strong>pages/mine</strong></div>
+          </div>
+          <div class="footer-note">将 frontend_miniprogram_ui_prototype_v2.zip 解压后，可放入微信开发者工具查看页面结构。</div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

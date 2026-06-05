@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>内容安全 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('safety', '内容安全', '记录和处理风险图片、低质图片和审核事项。', `
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">安全队列</div><div class="panel-subtitle">来源：safety_items，也可手动新增。</div></div></div>
+          <table><thead><tr><th>事项</th><th>任务</th><th>风险</th><th>原因</th><th>状态</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">新增审核项</div><div class="panel-subtitle">用于人工记录内容风险。</div></div></div>
+          <div class="panel-body form">
+            <div class="form-row"><label>任务 ID</label><input id="taskId" class="input"></div>
+            <div class="form-row"><label>风险等级</label><select id="risk"><option>low</option><option>medium</option><option>high</option></select></div>
+            <div class="form-row"><label>原因</label><textarea id="reason"></textarea></div>
+            <button id="addItem" class="btn btn-primary">添加审核项</button>
+          </div>
+        </div>
+      </section>
+    `)
+    document.getElementById('addItem').onclick = async () => {
+      const item = { id: `safe_${Date.now()}`, taskId: taskId.value.trim(), riskLevel: risk.value, reason: reason.value.trim(), status: 'pending', createdAt: Date.now() }
+      try { await saveRemoteSafetyItem(item) } catch (error) { toast(`云端保存失败：${error.message}`) }
+      updateStore(store => store.safety_items.unshift(item))
+      addLog('add_safety', `新增审核项 ${item.taskId}`)
+      render()
+    }
+    async function resolveItem(id) {
+      try { await updateRemoteSafetyItem(id, { status: 'resolved' }) } catch (error) { toast(`云端更新失败：${error.message}`) }
+      updateStore(store => { const item = store.safety_items.find(i => i.id === id); if (item) item.status = 'resolved' })
+      addLog('resolve_safety', `处理审核项 ${id}`)
+      render()
+    }
+    window.resolveItem = resolveItem
+    function render() {
+      const rows = getStore().safety_items
+      document.getElementById('rows').innerHTML = rows.length ? rows.map(item => `
+        <tr><td><strong>${html(item.id)}</strong></td><td>${html(item.taskId)}</td><td>${html(item.riskLevel)}</td><td>${html(item.reason)}</td><td>${statusBadge(item.status)}</td><td><button onclick="resolveItem('${html(item.id)}')">已处理</button></td></tr>
+      `).join('') : '<tr><td class="empty" colspan="6">暂无内容安全事项</td></tr>'
+    }
+    render()
+  </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>日志监控 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('logs', '日志监控', '查看后台操作日志和导入记录。', `
+      <div class="panel">
+        <div class="panel-head"><div><div class="panel-title">操作日志</div><div class="panel-subtitle">后台本地记录最近 500 条。</div></div><button id="clearLogs" class="btn btn-danger">清空日志</button></div>
+        <table><thead><tr><th>时间</th><th>级别</th><th>动作</th><th>内容</th></tr></thead><tbody id="rows"></tbody></table>
+      </div>
+    `)
+    document.getElementById('clearLogs').onclick = async () => {
+      try { await clearRemoteLogs() } catch (error) { toast(`云端清理失败：${error.message}`) }
+      updateStore(store => { store.logs = [] })
+      render()
+    }
+    function render() {
+      const rows = getStore().logs
+      document.getElementById('rows').innerHTML = rows.length ? rows.map(log => `
+        <tr><td>${time(log.createdAt)}</td><td>${html(log.level || 'info')}</td><td><strong>${html(log.action)}</strong></td><td>${html(log.message)}</td></tr>
+      `).join('') : '<tr><td class="empty" colspan="4">暂无日志</td></tr>'
+    }
+    render()
+  </script>
+</body>
+</html>

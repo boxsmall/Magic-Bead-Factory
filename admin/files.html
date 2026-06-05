@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>图纸文件 - 神奇拼豆工厂</title><link rel="stylesheet" href="assets/admin.css"></head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('files', '图纸文件', '管理用户保存的图纸记录和导出数据。', `
+      <div class="panel">
+        <div class="panel-head"><div><div class="panel-title">保存图纸</div><div class="panel-subtitle">来源：user_patterns。</div></div><button id="exportPatterns" class="btn">导出作品 JSON</button></div>
+        <table><thead><tr><th>任务</th><th>用户</th><th>尺寸</th><th>颜色</th><th>豆数</th><th>保存时间</th></tr></thead><tbody id="rows"></tbody></table>
+      </div>
+    `)
+    document.getElementById('globalSearch').oninput = render
+    document.getElementById('exportPatterns').onclick = () => downloadJson('user_patterns.json', getStore().user_patterns)
+    function render() {
+      const q = document.getElementById('globalSearch').value.trim().toLowerCase()
+      const rows = getStore().user_patterns.filter(item => [item.taskId, item.userId, item.openid, item.size].join(' ').toLowerCase().includes(q))
+      document.getElementById('rows').innerHTML = rows.length ? rows.map(item => `
+        <tr><td><strong>${html(item.taskId)}</strong></td><td>${html(item.openid || item.userId)}</td><td>${html(item.size)}</td><td>${Number(item.colors || 0)} 色</td><td>${Number(item.beadCount || 0)}</td><td>${time(item.createdAt)}</td></tr>
+      `).join('') : '<tr><td class="empty" colspan="6">暂无图纸记录</td></tr>'
+    }
+    render()
+  </script>
+</body>
+</html>

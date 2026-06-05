@@ -1,0 +1,61 @@
+<view class="container safe-bottom">
+  <view class="hero-card card">
+    <view class="brand-row">
+      <view class="brand-mark">
+        <view wx:for="{{beads}}" wx:key="index" class="bead-dot"></view>
+      </view>
+      <view>
+        <view class="brand-name">拼豆图纸生成器</view>
+        <view class="brand-desc">Mard 参考色卡 · PNG/PDF 导出</view>
+      </view>
+    </view>
+
+    <view class="hero-title">照片变成
+能照着拼的图纸</view>
+    <view class="hero-text">上传头像、宠物、玩偶或表情包，自动生成拼豆效果图、色号网格图和用豆统计。</view>
+
+    <view class="hero-actions">
+      <navigator url="/pages/create/create" class="btn-primary">开始制作</navigator>
+    </view>
+
+    <view class="badge-row">
+      <text class="tag">Mard 244 色</text>
+      <text class="tag">免费导出</text>
+      <text class="tag">用豆统计</text>
+    </view>
+  </view>
+
+  <view class="section-title">功能入口</view>
+  <view class="feature-grid">
+    <navigator url="/pages/create/create" class="feature-card main">
+      <view class="feature-icon">🧩</view>
+      <view class="feature-title">照片转图纸</view>
+      <view class="feature-desc">上传图片，一键生成拼豆图纸</view>
+    </navigator>
+
+    <view class="feature-card disabled" bindtap="showComingSoon">
+      <view class="feature-icon">🎨</view>
+      <view class="feature-title">画豆图</view>
+      <view class="feature-desc">开发中，后续支持手动画豆图</view>
+      <view class="corner-tag">开发中</view>
+    </view>
+
+    <view class="feature-card" bindtap="showComingSoon">
+      <view class="feature-icon">🔍</view>
+      <view class="feature-title">识别色号</view>
+      <view class="feature-desc">点击颜色匹配最近色号</view>
+    </view>
+  </view>
+
+  <view class="section-title">最近图纸</view>
+  <view class="recent-list">
+    <navigator url="/pages/result/result" class="recent-item" wx:for="{{recentPatterns}}" wx:key="id">
+      <view class="recent-thumb">{{item.icon}}</view>
+      <view class="recent-main">
+        <view class="recent-title">{{item.title}}</view>
+        <view class="recent-meta">{{item.size}} · {{item.colors}} 色 · {{item.palette}}</view>
+      </view>
+      <view class="recent-arrow">›</view>
+    </navigator>
+  </view>
+</view>

@@ -1,0 +1,48 @@
+<view wx:if="{{visible}}" class="modal-mask" catchtouchmove="noop">
+  <canvas
+    canvas-id="imageEditOutputCanvas"
+    class="edit-output-canvas"
+    style="width: {{outputSize}}px; height: {{outputSize}}px;"
+  ></canvas>
+
+  <view class="modal-panel">
+    <view class="modal-head">
+      <view>
+        <view class="modal-title">编辑图片</view>
+        <view class="modal-desc">黄色框内就是最终制图范围</view>
+      </view>
+      <view class="modal-close" bindtap="cancel">×</view>
+    </view>
+
+    <view class="editor-stage">
+      <view
+        class="edit-frame"
+        bindtouchstart="onTouchStart"
+        bindtouchmove="onTouchMove"
+        bindtouchend="onTouchEnd"
+        catchtouchcancel="onTouchEnd"
+      >
+        <image
+          wx:if="{{imagePath}}"
+          class="edit-image"
+          src="{{imagePath}}"
+          mode="aspectFit"
+          style="width: {{baseImageWidth}}px; height: {{baseImageHeight}}px; transform: translate({{editorX}}px, {{editorY}}px) scale({{editorScale}}) rotate({{rotation}}deg);"
+        ></image>
+        <view class="edit-frame-border"></view>
+      </view>
+    </view>
+
+    <view class="tool-row">
+      <button class="tool-btn" bindtap="zoomOut">缩小</button>
+      <button class="tool-btn" bindtap="zoomIn">放大</button>
+      <button class="tool-btn" bindtap="rotate">旋转</button>
+      <button class="tool-btn" bindtap="rechoose">重选</button>
+    </view>
+
+    <view class="action-row">
+      <button class="action-btn secondary" bindtap="cancel">取消</button>
+      <button class="action-btn primary" loading="{{exporting}}" bindtap="confirm">确认使用</button>
+    </view>
+  </view>
+</view>

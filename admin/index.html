@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>后台工作台 - 神奇拼豆工厂</title>
+  <link rel="stylesheet" href="assets/admin.css">
+</head>
+<body>
+  <script src="assets/admin.js"></script>
+  <script>
+    adminShell('dashboard', '工作台', '查看任务、用户、作品、成本和待处理事项。', `
+      <section class="stats stats-compact">
+        <div class="stat"><div class="stat-label">生成任务</div><div id="taskCount" class="stat-value">0</div><div id="successRate" class="stat-note">等待导入</div></div>
+        <div class="stat"><div class="stat-label">保存作品</div><div id="patternCount" class="stat-value">0</div><div class="stat-note">user_patterns</div></div>
+        <div class="stat"><div class="stat-label">用户数量</div><div id="userCount" class="stat-value">0</div><div class="stat-note">user_profiles</div></div>
+        <div class="stat"><div class="stat-label">会员用户</div><div id="proUserCount" class="stat-value">0</div><div class="stat-note">运营状态</div></div>
+        <div class="stat"><div class="stat-label">已完善资料</div><div id="profiledUserCount" class="stat-value">0</div><div class="stat-note">头像或昵称</div></div>
+        <div class="stat"><div class="stat-label">封禁用户</div><div id="blockedUserCount" class="stat-value">0</div><div class="stat-note">status = blocked</div></div>
+        <div class="stat"><div class="stat-label">今日反馈</div><div id="todayFeedbackCount" class="stat-value">0</div><div id="pendingFeedbackCount" class="stat-note">待处理 0</div></div>
+        <div class="stat"><div class="stat-label">体验异常</div><div id="todayErrorCount" class="stat-value">0</div><div class="stat-note">今日错误事件</div></div>
+        <div class="stat"><div class="stat-label">成本估算</div><div id="costValue" class="stat-value">¥0.00</div><div class="stat-note">按配置单价估算</div></div>
+      </section>
+      <section class="grid">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">最近任务</div><div class="panel-subtitle">最近 10 条生成任务。</div></div><a class="btn" href="tasks.html">查看全部</a></div>
+          <table><thead><tr><th>任务</th><th>用户</th><th>尺寸</th><th>状态</th><th>时间</th></tr></thead><tbody id="recentTasks"></tbody></table>
+        </div>
+        <div>
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">待处理事项</div><div class="panel-subtitle">失败、内容安全、反馈。</div></div></div>
+            <div id="todoList" class="list"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">数据操作</div><div class="panel-subtitle">本地后台数据仓库。</div></div></div>
+            <div class="panel-body row-actions">
+              <button id="sampleBtn" class="btn btn-primary">载入示例数据</button>
+              <button id="clearBtn" class="btn btn-danger">清空后台数据</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    `)
+
+    const store = getStore()
+    const stats = calculateStats(store)
+    document.getElementById('taskCount').textContent = stats.total
+    document.getElementById('patternCount').textContent = stats.patterns
+    document.getElementById('userCount').textContent = stats.users
+    document.getElementById('proUserCount').textContent = store.user_profiles.filter((user) => user.memberLevel === 'pro').length
+    document.getElementById('profiledUserCount').textContent = store.user_profiles.filter((user) => user.profileStatus === 'profiled' || user.nickname || user.avatarUrl || user.avatarFileId).length
+    document.getElementById('blockedUserCount').textContent = store.user_profiles.filter((user) => user.status === 'blocked').length
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
+    const todayFeedback = store.feedback_items.filter((item) => Number(item.createdAt || 0) >= todayStart.getTime())
+    const pendingFeedback = store.feedback_items.filter((item) => item.status !== 'resolved' && item.status !== 'ignored')
+    const todayErrors = store.experience_events.filter((item) => item.level === 'error' && Number(item.createdAt || 0) >= todayStart.getTime())
+    document.getElementById('todayFeedbackCount').textContent = todayFeedback.length
+    document.getElementById('pendingFeedbackCount').textContent = `待处理 ${pendingFeedback.length}`
+    document.getElementById('todayErrorCount').textContent = todayErrors.length
+    document.getElementById('successRate').textContent = stats.total ? `成功率 ${Math.round(stats.success / stats.total * 100)}%` : '等待导入'
+    document.getElementById('costValue').textContent = money(stats.estimatedCost)
+
+    const recent = store.generation_tasks.slice().sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)).slice(0, 10)
+    document.getElementById('recentTasks').innerHTML = recent.length ? recent.map((task) => `
+      <tr><td><strong>${html(task.taskId)}</strong></td><td>${html(task.openid || task.userId)}</td><td>${html(task.patternSize)}</td><td>${statusBadge(task.status)}</td><td>${time(task.createdAt)}</td></tr>
+    `).join('') : '<tr><td class="empty" colspan="5">请先导入数据</td></tr>'
+
+    const todos = []
+    store.generation_tasks.filter(isFailedTask).slice(0, 3).forEach((task) => todos.push(['失败任务', task.taskId || task._id, 'tasks.html']))
+    store.safety_items.filter((item) => item.status !== 'resolved').slice(0, 3).forEach((item) => todos.push(['内容安全', item.reason || item.taskId, 'safety.html']))
+    store.feedback_items.filter((item) => item.status !== 'resolved' && item.status !== 'ignored').slice(0, 3).forEach((item) => todos.push(['用户反馈', item.message || item.content || item.rating, 'feedback.html']))
+    store.experience_events.filter((item) => item.level === 'error' && item.status !== 'resolved').slice(0, 3).forEach((item) => todos.push(['体验异常', item.message || item.eventName, 'experience.html']))
+    document.getElementById('todoList').innerHTML = todos.length ? todos.map((item) => `
+      <a class="list-item" href="${item[2]}"><span class="list-label">${html(item[0])}</span><span class="list-value">${html(item[1])}</span></a>
+    `).join('') : '<div class="empty">暂无待处理事项</div>'
+
+    document.getElementById('sampleBtn').onclick = () => { mergeImportedData(sampleData()); toast('示例数据已载入'); setTimeout(() => location.reload(), 300) }
+    document.getElementById('clearBtn').onclick = () => {
+      if (!confirm('确认清空后台本地数据？')) return
+      localStorage.removeItem(ADMIN_KEY)
+      toast('已清空')
+      setTimeout(() => location.reload(), 300)
+    }
+  </script>
+</body>
+</html>
