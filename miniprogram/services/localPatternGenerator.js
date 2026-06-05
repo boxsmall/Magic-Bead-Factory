@@ -8,7 +8,7 @@ function generatePatternFromImage(page, options) {
   const canvasId = options.canvasId || 'patternSourceCanvas'
 
   return validateImagePath(options.imagePath)
-    .then(() => drawImageToGridCanvas(page, canvasId, options.imagePath, size))
+    .then((imageInfo) => drawImageToGridCanvas(page, canvasId, options.imagePath, size, imageInfo))
     .then(() => readCanvasPixels(page, canvasId, size))
     .then((pixels) => {
       if (!pixels.length) {
@@ -34,13 +34,14 @@ function validateImagePath(imagePath) {
   })
 }
 
-function drawImageToGridCanvas(page, canvasId, imagePath, size) {
+function drawImageToGridCanvas(page, canvasId, imagePath, size, imageInfo) {
   return new Promise((resolve, reject) => {
     try {
       const ctx = wx.createCanvasContext(canvasId, page)
+      const drawRect = calculateAspectFitRect(imageInfo, size)
       ctx.setFillStyle('#FFFFFF')
       ctx.fillRect(0, 0, size.width, size.height)
-      ctx.drawImage(imagePath, 0, 0, size.width, size.height)
+      ctx.drawImage(imagePath, drawRect.x, drawRect.y, drawRect.width, drawRect.height)
 
       ctx.draw(false, () => {
         setTimeout(resolve, 180)
@@ -49,6 +50,21 @@ function drawImageToGridCanvas(page, canvasId, imagePath, size) {
       reject(wrapError('drawImageToGridCanvas exception', error))
     }
   })
+}
+
+function calculateAspectFitRect(imageInfo, size) {
+  const sourceWidth = Number(imageInfo && imageInfo.width) || size.width
+  const sourceHeight = Number(imageInfo && imageInfo.height) || size.height
+  const scale = Math.min(size.width / sourceWidth, size.height / sourceHeight)
+  const width = sourceWidth * scale
+  const height = sourceHeight * scale
+
+  return {
+    x: (size.width - width) / 2,
+    y: (size.height - height) / 2,
+    width,
+    height
+  }
 }
 
 function readCanvasPixels(page, canvasId, size) {
@@ -235,5 +251,6 @@ function deltaE(labA, labB) {
 }
 
 module.exports = {
-  generatePatternFromImage
+  generatePatternFromImage,
+  calculateAspectFitRect
 }
