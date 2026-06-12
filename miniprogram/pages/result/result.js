@@ -2,6 +2,7 @@ const { getGenerationTask } = require('../../services/generationStore')
 const { saveCloudPattern } = require('../../services/cloudTaskStore')
 const { recordSavedPattern } = require('../../services/userAccount')
 const { getDeveloperContact, saveFeedback } = require('../../services/feedback')
+const { isContentSafetyRejected } = require('../../services/contentSafety')
 const { trackError, trackEvent } = require('../../services/experience')
 
 Page({
@@ -446,7 +447,7 @@ Page({
       }
     } catch (error) {
       trackError('pattern_rating_submit_failed', error, { taskId: this.data.taskId })
-      wx.showToast({ title: '反馈保存失败', icon: 'none' })
+      wx.showToast({ title: isContentSafetyRejected(error) ? error.message : '反馈保存失败', icon: 'none' })
     }
   },
   openFeedback() {
@@ -524,7 +525,7 @@ Page({
     } catch (error) {
       this.setData({ feedbackSubmitting: false })
       trackError('pattern_feedback_submit_failed', error, { taskId: this.data.taskId })
-      wx.showToast({ title: '反馈发送失败', icon: 'none' })
+      wx.showToast({ title: isContentSafetyRejected(error) ? error.message : '反馈发送失败', icon: 'none' })
     }
   },
   async showDeveloperContact() {

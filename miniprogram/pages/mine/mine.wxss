@@ -273,6 +273,8 @@
 .pattern-main {
   flex: 1;
   min-width: 0;
+  position: relative;
+  padding-right: 64rpx;
 }
 
 .pattern-title {
@@ -292,6 +294,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pattern-delete-inline {
+  position: absolute;
+  top: -4rpx;
+  right: 0;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 16rpx;
+  background: #FFF0EB;
+  color: #E54D42;
+  font-size: 24rpx;
+  font-weight: 900;
+  line-height: 48rpx;
+  text-align: center;
+}
+
+.pattern-delete-inline.disabled {
+  opacity: .55;
 }
 
 .pattern-action {

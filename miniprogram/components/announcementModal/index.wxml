@@ -8,6 +8,6 @@
     <scroll-view class="announcement-content" scroll-y>
       <text>{{announcement.content}}</text>
     </scroll-view>
-    <button class="announcement-button" bindtap="primaryAction">{{announcement.buttonText || '知道了'}}</button>
+    <button class="announcement-button" hover-class="none" bindtap="primaryAction">{{announcement.buttonText || '知道了'}}</button>
   </view>
 </view>

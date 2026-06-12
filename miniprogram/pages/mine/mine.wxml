@@ -1,7 +1,7 @@
 <view class="container mine-page safe-bottom">
   <view class="account-card">
     <view class="account-top">
-      <button class="avatar-button" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" loading="{{savingProfile}}">
+      <button class="avatar-button" hover-class="none" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" loading="{{savingProfile}}">
         <image wx:if="{{userSummary.avatarUrl}}" class="avatar-img" src="{{userSummary.avatarUrl}}" mode="aspectFill"></image>
         <text wx:else class="avatar-text">豆</text>
       </button>
@@ -66,6 +66,9 @@
       <view class="pattern-thumb">{{item.icon}}</view>
       <view class="pattern-main">
         <view class="pattern-title">{{item.title}}</view>
+        <view class="pattern-delete-inline {{deletingPatternId === item.id ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="confirmDeletePattern">
+          {{deletingPatternId === item.id ? '...' : '删'}}
+        </view>
         <view class="pattern-meta">{{item.size}} · {{item.colors}} 色 · {{item.date}}</view>
       </view>
       <view class="pattern-action">{{item.taskId ? '查看' : '失效'}}</view>

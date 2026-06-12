@@ -4,7 +4,7 @@
       <view class="card-title">识别色号</view>
       <view class="card-subtitle">拖动或双指缩放图片，把目标像素对准十字线，匹配最近的 Mard 参考色号。</view>
     </view>
-    <button class="btn-primary pick-btn" bindtap="chooseImage">{{imageSelected ? '重选图片' : '选择图片'}}</button>
+    <button class="btn-primary pick-btn" hover-class="none" bindtap="chooseImage">{{imageSelected ? '重选图片' : '选择图片'}}</button>
   </view>
 
   <view class="card photo-card" wx:if="{{imageSelected}}">

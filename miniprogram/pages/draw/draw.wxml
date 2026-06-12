@@ -62,7 +62,7 @@
   </view>
 
   <view class="draw-actions">
-    <button class="btn-secondary" bindtap="clearBoard">清空</button>
-    <button class="btn-primary" bindtap="generatePattern">生成图纸</button>
+    <button class="btn-secondary" hover-class="none" bindtap="clearBoard">清空</button>
+    <button class="btn-primary" hover-class="none" bindtap="generatePattern">生成图纸</button>
   </view>
 </view>

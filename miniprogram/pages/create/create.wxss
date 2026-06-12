@@ -415,8 +415,8 @@
 
 .pattern-source-canvas {
   position: fixed;
-  left: 0;
-  top: 0;
+  left: -10000px;
+  top: -10000px;
   width: 180px;
   height: 180px;
   opacity: .01;

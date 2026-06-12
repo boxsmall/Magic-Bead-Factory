@@ -176,9 +176,20 @@ async function userDetail(userId) {
 
 async function list(collectionName, limit = 100) {
   const db = cloud.database()
+  const batchSize = Math.min(Math.max(Number(limit) || 100, 1), 100)
+  const rows = []
+
   try {
-    const result = await db.collection(collectionName).limit(limit).get()
-    return result.data || []
+    while (rows.length < limit) {
+      const result = await db.collection(collectionName)
+        .skip(rows.length)
+        .limit(Math.min(batchSize, limit - rows.length))
+        .get()
+      const batch = result.data || []
+      rows.push(...batch)
+      if (batch.length < batchSize) break
+    }
+    return rows
   } catch (error) {
     if (isCollectionMissing(error)) return []
     throw error
@@ -245,9 +256,21 @@ async function upsertById(collectionName, field, value, data = {}) {
 
 async function clearLogs() {
   const db = cloud.database()
-  const rows = await list(COLLECTIONS.logs, 200)
-  await Promise.all(rows.filter((row) => row._id).map((row) => db.collection(COLLECTIONS.logs).doc(row._id).remove()))
-  return { ok: true, removed: rows.length }
+  let removed = 0
+  let guard = 0
+
+  while (guard < 100) {
+    guard += 1
+    const rows = await list(COLLECTIONS.logs, 100)
+    const removableRows = rows.filter((row) => row._id)
+    if (!removableRows.length) break
+
+    await Promise.all(removableRows.map((row) => db.collection(COLLECTIONS.logs).doc(row._id).remove()))
+    removed += removableRows.length
+    if (rows.length < 100) break
+  }
+
+  return { ok: true, removed }
 }
 
 async function deleteByAnyId(collectionName, fields, value) {
@@ -257,6 +280,8 @@ async function deleteByAnyId(collectionName, fields, value) {
   for (const field of fields) {
     if (field === '_id') {
       try {
+        const doc = await collection.doc(value).get()
+        if (!doc.data) continue
         await collection.doc(value).remove()
         await addLog(`delete_${collectionName}`, `删除 ${collectionName}/${value}`)
         return { ok: true }
@@ -337,9 +362,9 @@ async function ensureCollection(collectionName) {
 }
 
 function snapshotLimit(collectionName) {
-  if (collectionName === COLLECTIONS.logs) return 50
-  if (collectionName === COLLECTIONS.palette) return 300
-  return 100
+  if (collectionName === COLLECTIONS.logs) return 500
+  if (collectionName === COLLECTIONS.palette) return 500
+  return 1000
 }
 
 function isCollectionMissing(error) {

@@ -27,6 +27,7 @@
           class="edit-image"
           src="{{imagePath}}"
           mode="aspectFit"
+          bindload="onImageLoad"
           style="width: {{baseImageWidth}}px; height: {{baseImageHeight}}px; transform: translate({{editorX}}px, {{editorY}}px) scale({{editorScale}}) rotate({{rotation}}deg);"
         ></image>
         <view class="edit-frame-border"></view>
@@ -34,15 +35,15 @@
     </view>
 
     <view class="tool-row">
-      <button class="tool-btn" bindtap="zoomOut">缩小</button>
-      <button class="tool-btn" bindtap="zoomIn">放大</button>
-      <button class="tool-btn" bindtap="rotate">旋转</button>
-      <button class="tool-btn" bindtap="rechoose">重选</button>
+      <button class="tool-btn" hover-class="none" bindtap="zoomOut">缩小</button>
+      <button class="tool-btn" hover-class="none" bindtap="zoomIn">放大</button>
+      <button class="tool-btn" hover-class="none" bindtap="rotate">旋转</button>
+      <button class="tool-btn" hover-class="none" bindtap="rechoose">重选</button>
     </view>
 
     <view class="action-row">
-      <button class="action-btn secondary" bindtap="cancel">取消</button>
-      <button class="action-btn primary" loading="{{exporting}}" bindtap="confirm">确认使用</button>
+      <button class="action-btn secondary" hover-class="none" bindtap="cancel">取消</button>
+      <button class="action-btn primary" hover-class="none" loading="{{exporting}}" bindtap="confirm">确认使用</button>
     </view>
   </view>
 </view>

@@ -579,8 +579,8 @@
 
 .export-canvas {
   position: fixed;
-  left: 0;
-  top: 0;
+  left: -10000px;
+  top: -10000px;
   width: 2600px;
   height: 3800px;
   opacity: .01;
@@ -590,8 +590,8 @@
 
 .preview-canvas {
   position: fixed;
-  left: 0;
-  top: 0;
+  left: -10000px;
+  top: -10000px;
   width: 900px;
   height: 900px;
   opacity: .01;

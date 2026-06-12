@@ -1,5 +1,9 @@
 const assert = require('assert')
-const { calculateAspectFitRect } = require('../miniprogram/services/localPatternGenerator')
+const {
+  applyOutlineToGrid,
+  calculateAspectFitRect
+} = require('../miniprogram/services/localPatternGenerator')
+const { markColors } = require('../miniprogram/data/palettes')
 
 function nearlyEqual(actual, expected) {
   assert(Math.abs(actual - expected) < 0.000001, `expected ${actual} to equal ${expected}`)
@@ -29,4 +33,31 @@ function nearlyEqual(actual, expected) {
   nearlyEqual(rect.height, 50)
 }
 
-console.log('localPatternGenerator aspect-fit tests passed')
+{
+  const palette = ['A1', 'A5', 'A10'].map((code) => markColors.find((color) => color.code === code))
+  const grid = [
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A10', color: '#F47E38' },
+    { code: 'A10', color: '#F47E38' }
+  ]
+  const outlined = applyOutlineToGrid(grid, { width: 2, height: 2 }, 'none', palette)
+  assert.deepStrictEqual(outlined, grid)
+}
+
+{
+  const palette = ['A1', 'A5', 'A10'].map((code) => markColors.find((color) => color.code === code))
+  const grid = [
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A10', color: '#F47E38' },
+    { code: 'A10', color: '#F47E38' }
+  ]
+  const light = applyOutlineToGrid(grid, { width: 2, height: 2 }, 'light', palette)
+  const strong = applyOutlineToGrid(grid, { width: 2, height: 2 }, 'strong', palette)
+  assert.notStrictEqual(light[0].code, grid[0].code)
+  assert.notStrictEqual(strong[0].code, grid[0].code)
+  assert.notStrictEqual(strong[0].code, light[0].code)
+}
+
+console.log('localPatternGenerator tests passed')

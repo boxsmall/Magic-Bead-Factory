@@ -1,6 +1,7 @@
 const { defaultPalette } = require('../../data/palettes')
 const { uploadImage } = require('../../services/uploadImage')
 const { removeBackground } = require('../../services/backgroundRemoval')
+const { assertSafeImage, isContentSafetyRejected } = require('../../services/contentSafety')
 const { generatePatternFromImage } = require('../../services/localPatternGenerator')
 const { saveGenerationTask } = require('../../services/generationStore')
 const { saveCloudGenerationTask } = require('../../services/cloudTaskStore')
@@ -107,7 +108,7 @@ Page({
       mediaType: ['image'],
       sizeType: ['compressed'],
       sourceType: ['album', 'camera'],
-      success: (res) => {
+      success: async (res) => {
         const file = res.tempFiles && res.tempFiles[0]
         if (!file || !file.tempFilePath) {
           wx.showToast({ title: '图片读取失败', icon: 'none' })
@@ -121,11 +122,15 @@ Page({
         }
 
         const sizeMB = file.size ? (file.size / 1024 / 1024).toFixed(1) : ''
+        const imageInfo = await this.getLocalImageInfo(file.tempFilePath)
+        const imageWidth = imageInfo.width || file.width || 0
+        const imageHeight = imageInfo.height || file.height || 0
         trackEvent('image_upload_selected', {
           detail: {
             size: file.size || 0,
-            width: file.width || 0,
-            height: file.height || 0
+            width: imageWidth,
+            height: imageHeight,
+            infoSource: imageInfo.source
           }
         })
         this.setData({
@@ -133,8 +138,8 @@ Page({
           originalImagePath: file.tempFilePath,
           showImageEditor: true,
           imageSize: file.size || 0,
-          imageWidth: file.width || 0,
-          imageHeight: file.height || 0,
+          imageWidth,
+          imageHeight,
           rotation: 0,
           editorX: 0,
           editorY: 0,
@@ -142,6 +147,25 @@ Page({
           imageMetaText: sizeMB ? `已选择 · ${sizeMB}MB` : '已选择图片'
         })
       }
+    })
+  },
+  getLocalImageInfo(tempFilePath) {
+    return new Promise((resolve) => {
+      wx.getImageInfo({
+        src: tempFilePath,
+        success: (res) => {
+          const width = Number(res.width) || 0
+          const height = Number(res.height) || 0
+          resolve({
+            width,
+            height,
+            source: width && height ? 'getImageInfo' : 'empty'
+          })
+        },
+        fail: () => {
+          resolve({ width: 0, height: 0, source: 'fallback' })
+        }
+      })
     })
   },
   clearImage() {
@@ -383,20 +407,28 @@ Page({
         height: this.data.imageHeight
       })
 
+      this.setData({ generateText: '内容安全检测中' })
+      await assertSafeImage(uploadResult, {
+        source: 'pattern_generate',
+        message: '图片可能包含不适宜内容，请更换图片后再生成'
+      })
+
       this.setData({ generateText: this.data.useBackgroundRemoval ? 'AI 去背景中' : '准备生成中' })
       const segmentResult = await removeBackground(uploadResult, this.data.useBackgroundRemoval)
+      const patternInput = await this.resolvePatternInputImage(segmentResult, workingImagePath)
 
       const draft = {
-        imagePath: workingImagePath,
+        imagePath: patternInput.imagePath,
         originalImagePath: this.data.originalImagePath,
         editedImagePath: workingImagePath,
+        generationInputImagePath: patternInput.imagePath,
         imageSize: this.data.imageSize,
         imageId: uploadResult.imageId,
         imageUrl: uploadResult.url,
         uploadMode: uploadResult.mode,
         cutoutImageUrl: segmentResult.cutoutImageUrl,
-        backgroundRemovalStatus: segmentResult.status,
-        backgroundRemovalReason: segmentResult.reason,
+        backgroundRemovalStatus: patternInput.backgroundRemovalStatus,
+        backgroundRemovalReason: patternInput.backgroundRemovalReason,
         palette: this.data.paletteLabel,
         paletteId: defaultPalette.id,
         size: this.data.selectedSize,
@@ -440,7 +472,7 @@ Page({
         generateText: '生成中'
       })
       wx.showModal({
-        title: message.indexOf('canvas') >= 0 ? '图片采样失败' : '图纸生成失败',
+        title: isContentSafetyRejected(error) ? '内容安全提醒' : (message.indexOf('canvas') >= 0 ? '图片采样失败' : '图纸生成失败'),
         content: message,
         confirmText: '重新生成',
         cancelText: '反馈问题',
@@ -461,6 +493,72 @@ Page({
       generateText: '生成中'
     })
     wx.navigateTo({ url: `/pages/result/result?taskId=${task.taskId}` })
+  },
+  async resolvePatternInputImage(segmentResult, fallbackImagePath) {
+    if (!segmentResult || segmentResult.status !== 'success' || !segmentResult.cutoutImageUrl) {
+      return {
+        imagePath: fallbackImagePath,
+        backgroundRemovalStatus: segmentResult ? segmentResult.status : 'skipped',
+        backgroundRemovalReason: segmentResult ? segmentResult.reason : 'segment_result_empty'
+      }
+    }
+
+    const cutoutImageUrl = segmentResult.cutoutImageUrl
+    if (cutoutImageUrl === fallbackImagePath || this.isLocalImagePath(cutoutImageUrl)) {
+      return {
+        imagePath: cutoutImageUrl,
+        backgroundRemovalStatus: 'success',
+        backgroundRemovalReason: segmentResult.reason || ''
+      }
+    }
+
+    try {
+      const imagePath = await this.downloadSegmentedImage(cutoutImageUrl)
+      return {
+        imagePath,
+        backgroundRemovalStatus: 'success',
+        backgroundRemovalReason: segmentResult.reason || ''
+      }
+    } catch (error) {
+      trackError('background_removal_cutout_download_failed', error, {
+        detail: { cutoutImageUrl }
+      })
+      return {
+        imagePath: fallbackImagePath,
+        backgroundRemovalStatus: 'skipped',
+        backgroundRemovalReason: 'cutout_download_failed'
+      }
+    }
+  },
+  isLocalImagePath(imagePath) {
+    const value = String(imagePath || '')
+    return value.indexOf('http://') !== 0 && value.indexOf('https://') !== 0 && value.indexOf('cloud://') !== 0
+  },
+  downloadSegmentedImage(imageUrl) {
+    const value = String(imageUrl || '')
+    if (value.indexOf('cloud://') === 0 && wx.cloud && wx.cloud.downloadFile) {
+      return new Promise((resolve, reject) => {
+        wx.cloud.downloadFile({
+          fileID: value,
+          success: (res) => resolve(res.tempFilePath),
+          fail: reject
+        })
+      })
+    }
+
+    return new Promise((resolve, reject) => {
+      wx.downloadFile({
+        url: value,
+        success: (res) => {
+          if (res.statusCode && res.statusCode >= 400) {
+            reject(new Error(`downloadFile status ${res.statusCode}`))
+            return
+          }
+          resolve(res.tempFilePath)
+        },
+        fail: reject
+      })
+    })
   },
   buildEditState() {
     return {

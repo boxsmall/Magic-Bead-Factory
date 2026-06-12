@@ -7,7 +7,14 @@ cloud.init({
 const COLLECTIONS = [
   'generation_tasks',
   'user_patterns',
-  'user_profiles'
+  'user_profiles',
+  'app_announcements',
+  'experience_events',
+  'feedback_items',
+  'api_configs',
+  'palette_colors',
+  'safety_items',
+  'logs'
 ]
 
 exports.main = async () => {

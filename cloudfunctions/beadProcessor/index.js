@@ -49,7 +49,18 @@ exports.main = async (event) => {
 
 async function setupDatabase() {
   const db = cloud.database()
-  const collections = ['generation_tasks', 'user_patterns', 'user_profiles']
+  const collections = [
+    'generation_tasks',
+    'user_patterns',
+    'user_profiles',
+    'app_announcements',
+    'experience_events',
+    'feedback_items',
+    'api_configs',
+    'palette_colors',
+    'safety_items',
+    'logs'
+  ]
   const results = []
 
   for (const name of collections) {

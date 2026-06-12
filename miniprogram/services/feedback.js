@@ -1,4 +1,5 @@
 const { ensureCloudDatabaseCollections } = require('./cloudSetup')
+const { assertSafeImage, assertSafeText } = require('./contentSafety')
 const { getLocalUserProfile } = require('./userAccount')
 
 const FEEDBACK_COLLECTION = 'feedback_items'
@@ -7,16 +8,30 @@ const CONFIG_COLLECTION = 'api_configs'
 async function saveFeedback(payload = {}) {
   const profile = getLocalUserProfile()
   const now = Date.now()
+  const content = String(payload.content || '').slice(0, 300)
+  const contact = String(payload.contact || '').slice(0, 80)
+  await assertSafeText([content, contact].filter(Boolean).join('\n'), {
+    source: 'feedback',
+    taskId: payload.taskId || '',
+    message: '反馈内容可能包含不适宜信息，请修改后再提交'
+  })
   const imageResults = await uploadFeedbackImages(payload.images || [], profile)
+  for (const image of imageResults) {
+    await assertSafeImage(image, {
+      source: 'feedback_image',
+      taskId: payload.taskId || '',
+      message: '反馈图片可能包含不适宜内容，请更换后再提交'
+    })
+  }
   const data = {
     taskId: payload.taskId || '',
     userId: profile.userId || '',
     openid: profile.openid || '',
     rating: payload.rating || '',
     problemTypes: payload.problemTypes || [],
-    content: String(payload.content || '').slice(0, 300),
+    content,
     images: imageResults,
-    contact: String(payload.contact || '').slice(0, 80),
+    contact,
     status: 'pending',
     sourcePage: payload.sourcePage || 'result',
     updatedAt: now

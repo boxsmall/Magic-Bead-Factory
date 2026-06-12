@@ -19,8 +19,8 @@
         <image class="selected-image" src="{{editedImagePath || imagePath}}" mode="aspectFit"></image>
       </view>
       <view class="selected-tools">
-        <button class="tool-button plain" bindtap="chooseImage">重选</button>
-        <button class="tool-button" bindtap="openImageEditor">重新编辑</button>
+        <button class="tool-button plain" hover-class="none" bindtap="chooseImage">重选</button>
+        <button class="tool-button" hover-class="none" bindtap="openImageEditor">重新编辑</button>
       </view>
       <view class="selected-tip">生成会严格使用上方确认后的画面</view>
     </view>
@@ -118,7 +118,7 @@
   </view>
 
   <view class="bottom-action">
-    <button class="btn-primary {{imageSelected && !generating ? '' : 'disabled'}}" disabled="{{!imageSelected || generating}}" bindtap="startGenerate">{{generating ? generateText : '开始转换'}}</button>
+    <button class="btn-primary {{imageSelected && !generating ? '' : 'disabled'}}" hover-class="none" disabled="{{!imageSelected || generating}}" bindtap="startGenerate">{{generating ? generateText : '开始转换'}}</button>
   </view>
 
   <canvas canvas-id="patternSourceCanvas" class="pattern-source-canvas"></canvas>

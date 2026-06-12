@@ -1,5 +1,6 @@
 const { getGenerationTask, saveGenerationTask } = require('../../services/generationStore')
-const { fetchCloudPatterns, getCloudGenerationTask } = require('../../services/cloudTaskStore')
+const { deleteCloudPattern, fetchCloudPatterns, getCloudGenerationTask } = require('../../services/cloudTaskStore')
+const { assertSafeImage, assertSafeText, isContentSafetyRejected } = require('../../services/contentSafety')
 const {
   ensureUserProfile,
   getUsageSummary,
@@ -12,6 +13,7 @@ const { trackError, trackEvent } = require('../../services/experience')
 Page({
   data: {
     patterns: [],
+    deletingPatternId: '',
     syncStatusText: '本地保存',
     savingProfile: false,
     profileFormNickname: '',
@@ -94,6 +96,10 @@ Page({
     this.setData({ savingProfile: true })
     try {
       const uploadResult = await uploadUserAvatar(avatarUrl)
+      await assertSafeImage(uploadResult, {
+        source: 'user_avatar',
+        message: '头像可能包含不适宜内容，请更换后再保存'
+      })
       const profile = await updateUserPublicProfile({
         nickname: this.data.profileFormNickname,
         avatarUrl: uploadResult.avatarUrl,
@@ -109,7 +115,7 @@ Page({
       wx.showToast({ title: '头像已保存', icon: 'success' })
     } catch (error) {
       trackError('user_profile_avatar_save_failed', error)
-      wx.showToast({ title: '头像保存失败', icon: 'none' })
+      wx.showToast({ title: isContentSafetyRejected(error) ? error.message : '头像保存失败', icon: 'none' })
     } finally {
       this.setData({ savingProfile: false })
     }
@@ -117,6 +123,10 @@ Page({
   async saveProfile() {
     this.setData({ savingProfile: true })
     try {
+      await assertSafeText(this.data.profileFormNickname, {
+        source: 'user_nickname',
+        message: '昵称可能包含不适宜信息，请修改后再保存'
+      })
       const profile = await updateUserPublicProfile({
         nickname: this.data.profileFormNickname
       })
@@ -130,7 +140,7 @@ Page({
       wx.showToast({ title: '资料已保存', icon: 'success' })
     } catch (error) {
       trackError('user_profile_save_failed', error)
-      wx.showToast({ title: '保存失败', icon: 'none' })
+      wx.showToast({ title: isContentSafetyRejected(error) ? error.message : '保存失败', icon: 'none' })
     } finally {
       this.setData({ savingProfile: false })
     }
@@ -188,6 +198,64 @@ Page({
     }
     const query = pattern.taskId ? `?taskId=${pattern.taskId}` : ''
     wx.navigateTo({ url: `/pages/result/result${query}` })
+  },
+  confirmDeletePattern(e) {
+    const id = e.currentTarget.dataset.id
+    const pattern = this.data.patterns.find((item) => String(item.id) === String(id))
+    if (!pattern) return
+
+    wx.showModal({
+      title: '删除图纸',
+      content: '删除后将从我的图纸中移除，不会删除已导出的 PNG。',
+      confirmText: '删除',
+      confirmColor: '#E54D42',
+      success: (res) => {
+        if (res.confirm) {
+          this.deletePattern(pattern)
+        }
+      }
+    })
+  },
+  async deletePattern(pattern) {
+    if (!pattern || !pattern.taskId || this.data.deletingPatternId) return
+
+    const taskId = String(pattern.taskId)
+    this.setData({ deletingPatternId: String(pattern.id) })
+    try {
+      this.deleteLocalPattern(taskId)
+      this.setData({
+        patterns: this.data.patterns.filter((item) => String(item.taskId) !== taskId)
+      })
+
+      const cloudResult = await deleteCloudPattern(taskId)
+      trackEvent('saved_pattern_deleted', {
+        taskId,
+        detail: {
+          source: pattern.source || '',
+          cloudDeleted: !!cloudResult.deleted,
+          cloudSkipped: !!cloudResult.skipped,
+          cloudOk: !!cloudResult.ok
+        }
+      })
+
+      wx.showToast({
+        title: cloudResult.ok || cloudResult.skipped ? '已删除' : '本地已删除',
+        icon: 'success'
+      })
+    } catch (error) {
+      trackError('saved_pattern_delete_failed', error, { taskId })
+      wx.showToast({ title: '删除失败', icon: 'none' })
+      this.loadPatterns()
+    } finally {
+      this.setData({ deletingPatternId: '' })
+    }
+  },
+  deleteLocalPattern(taskId) {
+    const patterns = wx.getStorageSync('my_patterns') || []
+    wx.setStorageSync(
+      'my_patterns',
+      patterns.filter((item) => String(item && item.taskId) !== String(taskId))
+    )
   },
   isSupportedTaskId(taskId) {
     const id = String(taskId || '')

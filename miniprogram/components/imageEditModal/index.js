@@ -9,7 +9,16 @@ Component({
     },
     imagePath: {
       type: String,
-      value: ''
+      value: '',
+      observer(value, oldValue) {
+        if (value && value !== oldValue) {
+          this.setData({
+            sourceImageWidth: 0,
+            sourceImageHeight: 0
+          })
+          if (this.properties.visible) this.initEditor()
+        }
+      }
     },
     imageWidth: {
       type: Number,
@@ -24,6 +33,8 @@ Component({
     outputSize: 800,
     frameWidth: 300,
     frameHeight: 300,
+    sourceImageWidth: 0,
+    sourceImageHeight: 0,
     baseImageWidth: 300,
     baseImageHeight: 300,
     editorX: 0,
@@ -41,6 +52,18 @@ Component({
   },
   methods: {
     noop() {},
+    onImageLoad(e) {
+      const detail = e.detail || {}
+      const width = Number(detail.width)
+      const height = Number(detail.height)
+      if (!width || !height || width <= 0 || height <= 0) return
+      if (width === this.data.sourceImageWidth && height === this.data.sourceImageHeight) return
+
+      this.setData({
+        sourceImageWidth: width,
+        sourceImageHeight: height
+      }, () => this.initEditor())
+    },
     initEditor() {
       if (!this.properties.visible || !this.properties.imagePath) return
 
@@ -51,8 +74,8 @@ Component({
           .boundingClientRect((rect) => {
             const frameWidth = rect && rect.width ? rect.width : 300
             const frameHeight = rect && rect.height ? rect.height : frameWidth
-            const imageWidth = this.properties.imageWidth || frameWidth
-            const imageHeight = this.properties.imageHeight || frameHeight
+            const imageWidth = this.data.sourceImageWidth || this.properties.imageWidth || frameWidth
+            const imageHeight = this.data.sourceImageHeight || this.properties.imageHeight || frameHeight
             const baseImageWidth = frameWidth
             const baseImageHeight = imageHeight * frameWidth / imageWidth
 

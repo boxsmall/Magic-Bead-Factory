@@ -115,7 +115,9 @@ function buildPatternTask(options, size, pixels) {
       color: color.hex
     }
   })
-  const materials = buildMaterialStats(grid, selectedColors)
+  const outlinedGrid = applyOutlineToGrid(grid, size, options.outline, selectedColors)
+  const materialPalette = mergePalettes(selectedColors, markColors)
+  const materials = buildMaterialStats(outlinedGrid, materialPalette)
 
   return {
     taskId: `local_real_${Date.now()}`,
@@ -135,10 +137,86 @@ function buildPatternTask(options, size, pixels) {
     useBackgroundRemoval: !!options.useBackgroundRemoval,
     outline: options.outline || 'light',
     gridSize: size.width,
-    grid,
+    grid: outlinedGrid,
     materials,
     createdAt: Date.now()
   }
+}
+
+function applyOutlineToGrid(grid, size, outline, selectedPalette) {
+  if (!grid.length || outline === 'none') return grid
+
+  const strength = outline === 'strong' ? 22 : 10
+  const palette = selectedPalette && selectedPalette.length ? selectedPalette : markColors
+  const width = Number(size && size.width) || 0
+  const height = Number(size && size.height) || 0
+  if (!width || !height) return grid
+
+  return grid.map((cell, index) => {
+    if (!isBoundaryCell(grid, width, height, index)) return cell
+
+    const outlineColor = findDarkerOutlineColor(cell.code, palette, strength) ||
+      findDarkerOutlineColor(cell.code, markColors, strength)
+    if (!outlineColor || outlineColor.code === cell.code) return cell
+
+    return {
+      code: outlineColor.code,
+      color: outlineColor.hex
+    }
+  })
+}
+
+function isBoundaryCell(grid, width, height, index) {
+  const x = index % width
+  const y = Math.floor(index / width)
+  const code = grid[index] && grid[index].code
+  const neighbors = [
+    x > 0 ? index - 1 : -1,
+    x < width - 1 ? index + 1 : -1,
+    y > 0 ? index - width : -1,
+    y < height - 1 ? index + width : -1
+  ]
+
+  return neighbors.some((neighborIndex) => {
+    const neighbor = neighborIndex >= 0 ? grid[neighborIndex] : null
+    return neighbor && neighbor.code !== code
+  })
+}
+
+function findDarkerOutlineColor(code, palette, strength) {
+  const current = markColors.find((color) => color.code === code)
+  if (!current || !current.lab) return null
+
+  const targetLightness = current.lab[0] - strength
+  let best = null
+  let bestScore = Infinity
+
+  palette.forEach((color) => {
+    if (!color || color.code === code || !color.lab || color.lab[0] >= current.lab[0] - 2) return
+
+    const lightnessGap = color.lab[0] - targetLightness
+    const lightnessScore = Math.abs(lightnessGap) * (lightnessGap > 0 ? 4 : 1.5)
+    const colorScore = deltaE(current.lab, color.lab)
+    const score = colorScore + lightnessScore
+    if (score < bestScore) {
+      best = color
+      bestScore = score
+    }
+  })
+
+  return best
+}
+
+function mergePalettes(primary, fallback) {
+  const seen = {}
+  return []
+    .concat(primary || [])
+    .concat(fallback || [])
+    .filter((color) => {
+      if (!color || !color.code || seen[color.code]) return false
+      seen[color.code] = true
+      return true
+    })
 }
 
 function pickDominantColors(grid, limit) {
@@ -252,5 +330,6 @@ function deltaE(labA, labB) {
 
 module.exports = {
   generatePatternFromImage,
-  calculateAspectFitRect
+  calculateAspectFitRect,
+  applyOutlineToGrid
 }

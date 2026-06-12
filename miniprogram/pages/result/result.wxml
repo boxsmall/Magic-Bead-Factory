@@ -5,7 +5,7 @@
         <view class="status-title">生成成功</view>
         <view class="status-desc">{{statusText}}</view>
       </view>
-      <button class="export-main-button" bindtap="exportPNG">{{pngExported ? '已导出' : '导出'}}</button>
+      <button class="export-main-button" hover-class="none" bindtap="exportPNG">{{pngExported ? '已导出' : '导出'}}</button>
     </view>
   </view>
 
@@ -32,8 +32,8 @@
     </view>
 
     <view class="preview-actions">
-      <button class="result-action-secondary" bindtap="regenerate">重新生成</button>
-      <button class="result-action-primary" bindtap="savePattern">{{saved ? '已保存' : '保存'}}</button>
+      <button class="result-action-secondary" hover-class="none" bindtap="regenerate">重新生成</button>
+      <button class="result-action-primary" hover-class="none" bindtap="savePattern">{{saved ? '已保存' : '保存'}}</button>
     </view>
   </view>
 
@@ -79,7 +79,7 @@
         maxlength="80"
         bindinput="onFeedbackContactInput"
       />
-      <button class="feedback-submit" loading="{{feedbackSubmitting}}" bindtap="submitFeedback">发送反馈</button>
+      <button class="feedback-submit" hover-class="none" loading="{{feedbackSubmitting}}" bindtap="submitFeedback">发送反馈</button>
     </view>
   </view>
 
@@ -150,8 +150,8 @@
     </view>
 
     <view class="sheet-actions">
-      <button class="sheet-cancel" bindtap="closeExportSheet">取消</button>
-      <button class="sheet-confirm" bindtap="confirmExportPNG">生成图纸</button>
+      <button class="sheet-cancel" hover-class="none" bindtap="closeExportSheet">取消</button>
+      <button class="sheet-confirm" hover-class="none" bindtap="confirmExportPNG">生成图纸</button>
     </view>
   </view>
 

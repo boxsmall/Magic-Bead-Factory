@@ -1,0 +1,9 @@
+{
+  "name": "bead-factory-miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/preflight-check.js",
+    "test": "node scripts/preflight-check.js"
+  }
+}

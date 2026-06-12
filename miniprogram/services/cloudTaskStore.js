@@ -88,6 +88,25 @@ async function saveCloudPattern(pattern) {
   })
 }
 
+async function deleteCloudPattern(taskId) {
+  const id = String(taskId || '')
+  const db = getDb()
+  if (!id || !db) return createSkippedResult()
+
+  try {
+    await ensureCloudDatabaseCollections()
+    const res = await db.collection(PATTERN_COLLECTION).where({ taskId: id }).limit(1).get()
+    const doc = res.data && res.data[0]
+    if (!doc || !doc._id) return { ok: true, skipped: false, deleted: false }
+
+    await db.collection(PATTERN_COLLECTION).doc(doc._id).remove()
+    return { ok: true, skipped: false, deleted: true }
+  } catch (error) {
+    console.warn('deleteCloudPattern failed:', error)
+    return { ok: false, skipped: false, error }
+  }
+}
+
 async function fetchCloudPatterns() {
   const db = getDb()
   if (!db) {
@@ -161,5 +180,6 @@ module.exports = {
   saveCloudGenerationTask,
   getCloudGenerationTask,
   saveCloudPattern,
+  deleteCloudPattern,
   fetchCloudPatterns
 }
