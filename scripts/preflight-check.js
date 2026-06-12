@@ -15,7 +15,6 @@ const requiredFiles = [
   'cloudfunctions/dbSetup/index.js',
   'cloudfunctions/beadProcessor/index.js',
   'cloudfunctions/adminApi/index.js',
-  'cloudfunctions/imageSegmenter/index.js',
   'cloudfunctions/contentSecurity/index.js',
   'admin-server/server.js',
   'tests/localPatternGenerator.test.js'

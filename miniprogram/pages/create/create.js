@@ -1,6 +1,5 @@
 const { defaultPalette } = require('../../data/palettes')
 const { uploadImage } = require('../../services/uploadImage')
-const { removeBackground } = require('../../services/backgroundRemoval')
 const { assertSafeImage, isContentSafetyRejected } = require('../../services/contentSafety')
 const { generatePatternFromImage } = require('../../services/localPatternGenerator')
 const { saveGenerationTask } = require('../../services/generationStore')
@@ -38,19 +37,57 @@ Page({
     imageMetaText: '',
     generating: false,
     generateText: '生成中',
+    samplingCanvasVisible: false,
     announcementVisible: false,
     activeAnnouncement: null,
-    paletteLabel: `${defaultPalette.displayName} · ${defaultPalette.colorCount} 色`,
+    paletteLabel: `${defaultPalette.displayName} · 24 色`,
     selectedSize: '50×50',
     selectedSizeGroup: 'standard',
     customSize: 100,
     customSizeActive: false,
     selectedColorLimit: 24,
-    useBackgroundRemoval: true,
+    selectedColorLimitLabel: '24 色',
     selectedOutline: 'light',
     selectedOutlineLabel: '轻微',
     showSizeSheet: false,
+    showPaletteSheet: false,
     showOutlineSheet: false,
+    colorLimitOptions: [
+      {
+        label: '基础 24 色',
+        value: 24,
+        desc: '适合头像、宠物和简单图案，材料准备更轻松。'
+      },
+      {
+        label: '精细 36 色',
+        value: 36,
+        desc: '适合人像、头像和普通照片，肤色与阴影层次更丰富。'
+      },
+      {
+        label: '丰富 48 色',
+        value: 48,
+        desc: '适合复杂照片和大尺寸作品，细节更多但材料复杂度更高。'
+      },
+      {
+        label: '细致 64 色',
+        value: 64,
+        desc: '适合人像、照片和大型作品，肤色、头发与阴影层次更细。'
+      }
+    ],
+    photoMode: false,
+    photoModeLabel: '普通图片',
+    photoModeOptions: [
+      {
+        label: '普通图片',
+        value: 'normal',
+        desc: '适合图标、宠物、玩偶和色块边界清晰的图片。'
+      },
+      {
+        label: '人像/照片',
+        value: 'photo',
+        desc: '优先保留肤色、头发和阴影层次，适合头像和真实照片。'
+      }
+    ],
     sizeGroups: [
       {
         key: 'starter',
@@ -315,20 +352,28 @@ Page({
   clamp(value, min, max) {
     return Math.max(min, Math.min(max, value))
   },
+  setDataAsync(data) {
+    return new Promise((resolve) => {
+      this.setData(data, resolve)
+    })
+  },
   openSizeSheet() {
     this.setData({ showSizeSheet: true })
   },
   closeSizeSheet() {
     this.setData({ showSizeSheet: false })
   },
+  openPaletteSheet() {
+    this.setData({ showPaletteSheet: true })
+  },
+  closePaletteSheet() {
+    this.setData({ showPaletteSheet: false })
+  },
   openOutlineSheet() {
     this.setData({ showOutlineSheet: true })
   },
   closeOutlineSheet() {
     this.setData({ showOutlineSheet: false })
-  },
-  toggleBackgroundRemoval(e) {
-    this.setData({ useBackgroundRemoval: e.detail.value })
   },
   selectOption(e) {
     const type = e.currentTarget.dataset.type
@@ -347,6 +392,7 @@ Page({
         wx.showToast({ title: '尺寸已变，请重新确认取景', icon: 'none' })
         setTimeout(() => this.openImageEditor(), 300)
       }
+      this.promptLargeSizeColorLimit(nextSize)
       return
     }
 
@@ -356,6 +402,32 @@ Page({
         selectedOutline: value,
         selectedOutlineLabel: option ? option.label : '轻微',
         showOutlineSheet: false
+      })
+      return
+    }
+
+    if (type === 'colorLimit') {
+      const colorLimit = Number(value) || 24
+      const option = this.data.colorLimitOptions.find((item) => item.value === colorLimit)
+      const label = option ? option.label.replace(/^.*?(\d+ 色)$/, '$1') : `${colorLimit} 色`
+      this.setData({
+        selectedColorLimit: colorLimit,
+        selectedColorLimitLabel: label,
+        paletteLabel: `${defaultPalette.displayName} · ${label}`,
+        showPaletteSheet: false
+      })
+      if (colorLimit >= 36) {
+        wx.showToast({ title: '颜色更多，细节更好，材料复杂度更高', icon: 'none' })
+      }
+      return
+    }
+
+    if (type === 'photoMode') {
+      const isPhotoMode = value === 'photo'
+      const option = this.data.photoModeOptions.find((item) => item.value === value)
+      this.setData({
+        photoMode: isPhotoMode,
+        photoModeLabel: option ? option.label : '普通图片'
       })
     }
   },
@@ -368,6 +440,15 @@ Page({
       selectedSizeGroup: 'pro',
       customSizeActive: true
     })
+    this.promptLargeSizeColorLimit(`${customSize}×${customSize}`)
+  },
+  promptLargeSizeColorLimit(sizeText) {
+    const edge = Number(String(sizeText || '').split('×')[0])
+    if (!Number.isFinite(edge) || edge < 80 || this.data.selectedColorLimit >= 36) return
+
+    setTimeout(() => {
+      wx.showToast({ title: '大尺寸可考虑 36/48/64 色', icon: 'none' })
+    }, 650)
   },
   async startGenerate() {
     if (!this.data.imageSelected) {
@@ -387,12 +468,14 @@ Page({
 
     this.setData({
       generating: true,
-      generateText: '准备图片中'
+      generateText: '准备图片中',
+      samplingCanvasVisible: false
     })
     trackEvent('pattern_generate_started', {
       detail: {
         size: this.data.selectedSize,
-        useBackgroundRemoval: this.data.useBackgroundRemoval
+        colorLimit: this.data.selectedColorLimit,
+        photoMode: this.data.photoMode ? 'photo' : 'normal'
       }
     })
 
@@ -413,27 +496,27 @@ Page({
         message: '图片可能包含不适宜内容，请更换图片后再生成'
       })
 
-      this.setData({ generateText: this.data.useBackgroundRemoval ? 'AI 去背景中' : '准备生成中' })
-      const segmentResult = await removeBackground(uploadResult, this.data.useBackgroundRemoval)
-      const patternInput = await this.resolvePatternInputImage(segmentResult, workingImagePath)
+      await this.setDataAsync({
+        generateText: '准备生成中',
+        samplingCanvasVisible: true
+      })
 
       const draft = {
-        imagePath: patternInput.imagePath,
+        imagePath: workingImagePath,
         originalImagePath: this.data.originalImagePath,
         editedImagePath: workingImagePath,
-        generationInputImagePath: patternInput.imagePath,
+        generationInputImagePath: workingImagePath,
         imageSize: this.data.imageSize,
         imageId: uploadResult.imageId,
         imageUrl: uploadResult.url,
         uploadMode: uploadResult.mode,
-        cutoutImageUrl: segmentResult.cutoutImageUrl,
-        backgroundRemovalStatus: patternInput.backgroundRemovalStatus,
-        backgroundRemovalReason: patternInput.backgroundRemovalReason,
         palette: this.data.paletteLabel,
         paletteId: defaultPalette.id,
         size: this.data.selectedSize,
         colorLimit: this.data.selectedColorLimit,
-        useBackgroundRemoval: this.data.useBackgroundRemoval,
+        colorLimitLabel: this.data.selectedColorLimitLabel,
+        photoMode: this.data.photoMode,
+        photoModeLabel: this.data.photoModeLabel,
         outline: this.data.selectedOutline,
         editState: this.data.confirmedEditState
       }
@@ -443,7 +526,7 @@ Page({
       this.setData({ generateText: '匹配色卡中' })
       task = await generatePatternFromImage(this, {
         ...draft,
-        canvasId: 'patternSourceCanvas',
+        canvasSelector: '#patternSourceCanvas',
         editState: null
       })
       saveGenerationTask(task)
@@ -469,7 +552,8 @@ Page({
       })
       this.setData({
         generating: false,
-        generateText: '生成中'
+        generateText: '生成中',
+        samplingCanvasVisible: false
       })
       wx.showModal({
         title: isContentSafetyRejected(error) ? '内容安全提醒' : (message.indexOf('canvas') >= 0 ? '图片采样失败' : '图纸生成失败'),
@@ -490,75 +574,10 @@ Page({
     }
     this.setData({
       generating: false,
-      generateText: '生成中'
+      generateText: '生成中',
+      samplingCanvasVisible: false
     })
     wx.navigateTo({ url: `/pages/result/result?taskId=${task.taskId}` })
-  },
-  async resolvePatternInputImage(segmentResult, fallbackImagePath) {
-    if (!segmentResult || segmentResult.status !== 'success' || !segmentResult.cutoutImageUrl) {
-      return {
-        imagePath: fallbackImagePath,
-        backgroundRemovalStatus: segmentResult ? segmentResult.status : 'skipped',
-        backgroundRemovalReason: segmentResult ? segmentResult.reason : 'segment_result_empty'
-      }
-    }
-
-    const cutoutImageUrl = segmentResult.cutoutImageUrl
-    if (cutoutImageUrl === fallbackImagePath || this.isLocalImagePath(cutoutImageUrl)) {
-      return {
-        imagePath: cutoutImageUrl,
-        backgroundRemovalStatus: 'success',
-        backgroundRemovalReason: segmentResult.reason || ''
-      }
-    }
-
-    try {
-      const imagePath = await this.downloadSegmentedImage(cutoutImageUrl)
-      return {
-        imagePath,
-        backgroundRemovalStatus: 'success',
-        backgroundRemovalReason: segmentResult.reason || ''
-      }
-    } catch (error) {
-      trackError('background_removal_cutout_download_failed', error, {
-        detail: { cutoutImageUrl }
-      })
-      return {
-        imagePath: fallbackImagePath,
-        backgroundRemovalStatus: 'skipped',
-        backgroundRemovalReason: 'cutout_download_failed'
-      }
-    }
-  },
-  isLocalImagePath(imagePath) {
-    const value = String(imagePath || '')
-    return value.indexOf('http://') !== 0 && value.indexOf('https://') !== 0 && value.indexOf('cloud://') !== 0
-  },
-  downloadSegmentedImage(imageUrl) {
-    const value = String(imageUrl || '')
-    if (value.indexOf('cloud://') === 0 && wx.cloud && wx.cloud.downloadFile) {
-      return new Promise((resolve, reject) => {
-        wx.cloud.downloadFile({
-          fileID: value,
-          success: (res) => resolve(res.tempFilePath),
-          fail: reject
-        })
-      })
-    }
-
-    return new Promise((resolve, reject) => {
-      wx.downloadFile({
-        url: value,
-        success: (res) => {
-          if (res.statusCode && res.statusCode >= 400) {
-            reject(new Error(`downloadFile status ${res.statusCode}`))
-            return
-          }
-          resolve(res.tempFilePath)
-        },
-        fail: reject
-      })
-    })
   },
   buildEditState() {
     return {

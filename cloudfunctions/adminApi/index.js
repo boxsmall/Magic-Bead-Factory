@@ -326,16 +326,13 @@ function getTodayStart() {
 async function cost() {
   const tasks = await list(COLLECTIONS.tasks, 1000)
   const configs = await list(COLLECTIONS.api, 100)
-  const segmentApi = configs.find((item) => item.key === 'aliyun_segment') || { costPerCall: 0.03 }
   const storageApi = configs.find((item) => item.key === 'cloud_storage') || { costPerCall: 0.002 }
-  const segmentSuccess = tasks.filter((task) => task.backgroundRemovalStatus === 'success').length
   const cloudUploads = tasks.filter((task) => task.uploadMode === 'cloud').length
   return {
     ok: true,
     data: {
-      segmentSuccess,
       cloudUploads,
-      estimatedCost: segmentSuccess * Number(segmentApi.costPerCall || 0) + cloudUploads * Number(storageApi.costPerCall || 0)
+      estimatedCost: cloudUploads * Number(storageApi.costPerCall || 0)
     }
   }
 }

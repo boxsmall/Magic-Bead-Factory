@@ -361,6 +361,16 @@
   font-weight: 900;
 }
 
+.mode-value {
+  font-size: 30rpx;
+}
+
+.metric-desc {
+  margin-top: 6rpx;
+  color: #8B929E;
+  font-size: 22rpx;
+}
+
 .material-list {
   display: grid;
   gap: 16rpx;

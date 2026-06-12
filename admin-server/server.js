@@ -94,7 +94,7 @@ app.get('/api/admin/tasks', asyncRoute(async (req, res) => {
 
 app.patch('/api/admin/tasks/:taskId', asyncRoute(async (req, res) => {
   const taskId = req.params.taskId
-  const patch = pick(req.body, ['status', 'retryAt', 'failureReason', 'backgroundRemovalReason'])
+  const patch = pick(req.body, ['status', 'retryAt', 'failureReason'])
   patch.updatedAt = Date.now()
   res.json(await callAdminFunction('updateTask', { taskId, patch }))
 }))

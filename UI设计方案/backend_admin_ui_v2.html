@@ -115,7 +115,7 @@
         <div class="stat-card"><div class="label">今日生成任务</div><div class="value">326</div><div class="trend">成功率 96.4%</div></div>
         <div class="stat-card"><div class="label">Mard 色号</div><div class="value">244</div><div class="trend">v2 已启用</div></div>
         <div class="stat-card"><div class="label">平均耗时</div><div class="value">11.8s</div><div class="trend">64×64 平均 15.2s</div></div>
-        <div class="stat-card"><div class="label">去背景调用</div><div class="value">281</div><div class="trend">缓存命中 18%</div></div>
+        <div class="stat-card"><div class="label">内容安全</div><div class="value">281</div><div class="trend">拦截 18 次</div></div>
       </section>
       <section class="layout">
         <div class="panel">
@@ -125,10 +125,10 @@
             <tbody>
               <tr><td><div class="table-user"><div class="thumb">猫</div><strong>T20260528-001</strong></div></td><td>用户 1028</td><td>64×64 · 43 色 · Mard</td><td><span class="status success">● 成功</span></td><td>14.6s</td><td>查看 / 下载</td></tr>
               <tr><td><div class="table-user"><div class="thumb">娃</div><strong>T20260528-002</strong></div></td><td>用户 1031</td><td>50×50 · 24 色 · Mard</td><td><span class="status processing">● 处理中</span></td><td>8.2s</td><td>查看</td></tr>
-              <tr><td><div class="table-user"><div class="thumb">狗</div><strong>T20260528-003</strong></div></td><td>用户 1035</td><td>32×32 · 18 色 · Mard</td><td><span class="status failed">● 去背景失败</span></td><td>5.1s</td><td>重试 / 原图生成</td></tr>
+              <tr><td><div class="table-user"><div class="thumb">狗</div><strong>T20260528-003</strong></div></td><td>用户 1035</td><td>32×32 · 18 色 · Mard</td><td><span class="status failed">● 生成失败</span></td><td>5.1s</td><td>重试 / 反馈</td></tr>
             </tbody>
           </table>
-          <div class="footer-note">失败任务需记录失败环节：内容安全、去背景、图纸生成、PDF 导出。</div>
+          <div class="footer-note">失败任务需记录失败环节：内容安全、图纸生成、PNG 导出。</div>
         </div>
         <div class="side-stack">
           <div class="panel">
@@ -141,9 +141,9 @@
             </div>
           </div>
           <div class="panel">
-            <div class="panel-head"><div><div class="panel-title">系统状态</div><div class="panel-subtitle">去背景、PDF、内容安全。</div></div></div>
+            <div class="panel-head"><div><div class="panel-title">系统状态</div><div class="panel-subtitle">生成、PNG、内容安全。</div></div></div>
             <div class="config-list">
-              <div class="config-item"><span>阿里云通用分割</span><span class="status success">● 正常</span></div>
+              <div class="config-item"><span>内容安全检测</span><span class="status success">● 正常</span></div>
               <div class="config-item"><span>PDF 生成服务</span><span class="status success">● 正常</span></div>
               <div class="config-item"><span>内容安全检测</span><span class="status success">● 正常</span></div>
               <div class="config-item"><span>任务队列</span><span class="status processing">● 7 个排队</span></div>

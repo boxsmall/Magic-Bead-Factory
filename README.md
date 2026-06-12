@@ -1,11 +1,11 @@
 # AI 拼豆图纸微信小程序
 
-本项目是一个微信小程序和后台管理台，用于把用户图片生成拼豆图纸。当前主链路包括图片上传、裁剪编辑、AI 去背景、本地 Canvas 取样、Mard 参考色卡匹配、图纸预览、PNG 导出、我的图纸保存和云端同步。
+本项目是一个微信小程序和后台管理台，用于把用户图片生成拼豆图纸。当前主链路包括图片上传、裁剪编辑、本地 Canvas 取样、Mard 参考色卡匹配、图纸预览、PNG 导出、我的图纸保存和云端同步。
 
 ## 目录
 
 - `miniprogram/`：微信小程序前端。
-- `cloudfunctions/`：云函数，包括去背景、数据库初始化、后台管理 API 和生成兜底函数。
+- `cloudfunctions/`：云函数，包括数据库初始化、后台管理 API、内容安全检测和生成兜底函数。
 - `admin/`：后台管理台静态页面源文件。
 - `admin-server/`：后台云托管服务和部署用静态页面副本。
 - `tests/`：本地 Node 测试。
@@ -42,7 +42,6 @@ cmd /c npm run check
 - `cloudfunctions/beadProcessor`
 - `cloudfunctions/adminApi`
 - `cloudfunctions/contentSecurity`
-- 如果去背景服务有配置变化，再部署 `cloudfunctions/imageSegmenter`
 
 部署后打开小程序或手动调用 `dbSetup`，确认云数据库包含：
 
@@ -59,7 +58,7 @@ cmd /c npm run check
 
 ## 回归重点
 
-- 上传图片、裁剪/缩放/旋转、AI 去背景、生成图纸。
+- 上传图片、裁剪/缩放/旋转、生成图纸。
 - 对比描边关闭、轻微、明显三档结果。
 - 三视图预览、PNG 导出、保存到我的图纸。
 - 我的图纸打开、删除，并确认云端 `user_patterns` 同步删除。

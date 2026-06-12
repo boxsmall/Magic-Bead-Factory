@@ -10,7 +10,7 @@
           <div><div class="panel-title">任务列表</div><div class="panel-subtitle">来源：generation_tasks。</div></div>
           <div class="tabs"><button class="tab active" data-filter="all">全部</button><button class="tab" data-filter="success">成功</button><button class="tab" data-filter="failed">失败</button><button class="tab" data-filter="retry">重试中</button></div>
         </div>
-        <table><thead><tr><th>任务 ID</th><th>用户</th><th>参数</th><th>去背景</th><th>状态</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
+        <table><thead><tr><th>任务 ID</th><th>用户</th><th>参数</th><th>状态</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table>
       </div>
     `)
     let filter = 'all'
@@ -29,11 +29,10 @@
           <td><strong>${html(task.taskId || task._id)}</strong><div class="list-label">${time(task.createdAt)}</div></td>
           <td>${html(task.openid || task.userId)}</td>
           <td>${html(task.patternSize)} · ${Number(task.colorCount || 0)} 色 · ${Number(task.beadCount || 0)} 颗</td>
-          <td>${html(task.backgroundRemovalStatus || '-')}</td>
-          <td>${statusBadge(task.status)}<div class="list-label">${html(task.failureReason || task.backgroundRemovalReason || '')}</div></td>
+          <td>${statusBadge(task.status)}<div class="list-label">${html(task.failureReason || '')}</div></td>
           <td class="row-actions"><button onclick="retryTask('${html(task.taskId)}')">标记重试</button><button onclick="markSuccess('${html(task.taskId)}')">标记成功</button></td>
         </tr>
-      `).join('') : '<tr><td class="empty" colspan="6">暂无任务数据</td></tr>'
+      `).join('') : '<tr><td class="empty" colspan="5">暂无任务数据</td></tr>'
     }
     async function retryTask(taskId) {
       try { await updateRemoteTask(taskId, { status: 'retrying', retryAt: Date.now() }) } catch (error) { toast(`云端更新失败：${error.message}`) }

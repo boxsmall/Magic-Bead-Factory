@@ -12,7 +12,6 @@ const initialStore = {
   app_announcements: [],
   experience_events: [],
   api_configs: [
-    { key: 'aliyun_segment', name: '阿里云通用分割', status: 'enabled', costPerCall: 0.03, dailyLimit: 1000 },
     { key: 'cloud_storage', name: '微信云存储', status: 'enabled', costPerCall: 0.002, dailyLimit: 10000 },
     { key: 'content_safety', name: '内容安全检测', status: 'pending', costPerCall: 0.005, dailyLimit: 1000 }
   ],
@@ -403,9 +402,9 @@ function addLog(action, message, level = 'info') {
 function sampleData() {
   return {
     generation_tasks: [
-      { taskId: 'local_real_001', userId: 'local_user_demo', openid: 'o_demo_001', status: 'success', patternSize: '50x50', colorCount: 24, beadCount: 2500, backgroundRemovalStatus: 'success', uploadMode: 'cloud', createdAt: Date.now() - 3600000 },
-      { taskId: 'manual_real_002', userId: 'local_user_demo', openid: 'o_demo_001', status: 'success', patternSize: '16x16', colorCount: 5, beadCount: 256, backgroundRemovalStatus: 'manual', uploadMode: 'manual', createdAt: Date.now() - 1800000 },
-      { taskId: 'local_real_003', userId: 'local_user_2', status: 'failed', patternSize: '80x80', colorCount: 0, beadCount: 6400, backgroundRemovalStatus: 'skipped', uploadMode: 'cloud', failureReason: 'canvasGetImageData failed', createdAt: Date.now() - 600000 }
+      { taskId: 'local_real_001', userId: 'local_user_demo', openid: 'o_demo_001', status: 'success', patternSize: '50x50', colorCount: 24, beadCount: 2500, uploadMode: 'cloud', createdAt: Date.now() - 3600000 },
+      { taskId: 'manual_real_002', userId: 'local_user_demo', openid: 'o_demo_001', status: 'success', patternSize: '16x16', colorCount: 5, beadCount: 256, uploadMode: 'manual', createdAt: Date.now() - 1800000 },
+      { taskId: 'local_real_003', userId: 'local_user_2', status: 'failed', patternSize: '80x80', colorCount: 0, beadCount: 6400, uploadMode: 'cloud', failureReason: 'canvasGetImageData failed', createdAt: Date.now() - 600000 }
     ],
     user_patterns: [
       { taskId: 'local_real_001', userId: 'local_user_demo', size: '50x50', colors: 24, beadCount: 2500, createdAt: Date.now() - 3000000 },
@@ -433,10 +432,8 @@ function calculateStats(store = getStore()) {
   const total = store.generation_tasks.length
   const success = store.generation_tasks.filter(isSuccessTask).length
   const failed = store.generation_tasks.filter(isFailedTask).length
-  const segmentSuccess = store.generation_tasks.filter((task) => task.backgroundRemovalStatus === 'success').length
   const cloudUploads = store.generation_tasks.filter((task) => task.uploadMode === 'cloud').length
   const apiConfigs = store.api_configs || []
-  const segmentApi = apiConfigs.find((item) => item.key === 'aliyun_segment') || { costPerCall: 0.03 }
   const storageApi = apiConfigs.find((item) => item.key === 'cloud_storage') || { costPerCall: 0.002 }
   return {
     total,
@@ -444,9 +441,8 @@ function calculateStats(store = getStore()) {
     failed,
     patterns: store.user_patterns.length,
     users: store.user_profiles.length,
-    segmentSuccess,
     cloudUploads,
-    estimatedCost: segmentSuccess * Number(segmentApi.costPerCall || 0) + cloudUploads * Number(storageApi.costPerCall || 0)
+    estimatedCost: cloudUploads * Number(storageApi.costPerCall || 0)
   }
 }
 

@@ -1,7 +1,7 @@
 <view class="container safe-bottom">
   <view class="page-head">
     <view class="page-title">照片转图纸</view>
-    <view class="page-desc">选择图片后，系统会自动去背景并生成拼豆图纸。</view>
+    <view class="page-desc">选择图片后，系统会按编辑后的画面生成拼豆图纸。</view>
   </view>
 
   <view class="card upload-card">
@@ -44,14 +44,6 @@
           <view class="setting-desc">效果与制作难度平衡</view>
         </view>
         <view class="setting-value">24 色</view>
-      </view>
-
-      <view class="setting-item">
-        <view>
-          <view class="setting-name">AI 去背景</view>
-          <view class="setting-desc">让图纸更干净</view>
-        </view>
-        <switch checked color="#F8D84A" />
       </view>
 
       <view class="setting-item">

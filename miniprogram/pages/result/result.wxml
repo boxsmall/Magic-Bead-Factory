@@ -96,10 +96,11 @@
     <view class="metric-card">
       <view class="metric-label">颜色</view>
       <view class="metric-value">{{colorCount}} 色</view>
+      <view class="metric-desc">上限 {{colorLimit}} 色</view>
     </view>
     <view class="metric-card">
-      <view class="metric-label">难度</view>
-      <view class="metric-value">较难</view>
+      <view class="metric-label">模式</view>
+      <view class="metric-value mode-value">{{photoModeLabel}}</view>
     </view>
   </view>
 

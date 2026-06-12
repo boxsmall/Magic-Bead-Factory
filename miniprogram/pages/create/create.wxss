@@ -296,6 +296,85 @@
   padding: 0 14rpx;
 }
 
+.palette-current-card {
+  min-height: 112rpx;
+  border-radius: 26rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #F8D84A;
+  padding: 20rpx 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  box-sizing: border-box;
+}
+
+.palette-current-title {
+  font-size: 30rpx;
+  font-weight: 900;
+  color: #2E3138;
+}
+
+.palette-current-desc,
+.palette-hint,
+.color-limit-desc {
+  margin-top: 8rpx;
+  font-size: 23rpx;
+  line-height: 1.45;
+  color: #6F7482;
+}
+
+.palette-current-tag {
+  flex: 0 0 auto;
+  min-width: 82rpx;
+  height: 48rpx;
+  border-radius: 999rpx;
+  background: #FFF1A3;
+  color: #806700;
+  font-size: 22rpx;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.palette-section-title {
+  margin-top: 26rpx;
+  font-size: 28rpx;
+  font-weight: 900;
+  color: #2E3138;
+}
+
+.color-limit-list {
+  margin-top: 18rpx;
+  display: grid;
+  gap: 14rpx;
+}
+
+.color-limit-item {
+  min-height: 104rpx;
+  border-radius: 24rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #EDE8D8;
+  padding: 18rpx 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18rpx;
+  box-sizing: border-box;
+}
+
+.color-limit-item.active {
+  background: #FFF1A3;
+  border-color: #F8D84A;
+}
+
+.color-limit-title {
+  font-size: 28rpx;
+  font-weight: 900;
+  color: #2E3138;
+}
+
 .custom-size-row {
   margin-top: 14rpx;
   height: 64rpx;
@@ -415,11 +494,11 @@
 
 .pattern-source-canvas {
   position: fixed;
-  left: -10000px;
-  top: -10000px;
-  width: 180px;
-  height: 180px;
-  opacity: .01;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
   z-index: 0;
   pointer-events: none;
 }

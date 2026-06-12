@@ -34,10 +34,10 @@
     </view>
 
     <view class="setting-list">
-      <view class="setting-item">
+      <view class="setting-item actionable" bindtap="openPaletteSheet">
         <view>
           <view class="setting-name">品牌色卡</view>
-          <view class="setting-desc">默认使用 Mard 参考色卡</view>
+          <view class="setting-desc">选择品牌和颜色数量</view>
         </view>
         <view class="setting-value">{{paletteLabel}}</view>
       </view>
@@ -50,20 +50,63 @@
         <view class="setting-value">{{selectedSize}}</view>
       </view>
 
-      <view class="setting-item">
-        <view>
-          <view class="setting-name">AI 去背景</view>
-          <view class="setting-desc">让图纸更干净</view>
-        </view>
-        <switch checked="{{useBackgroundRemoval}}" color="#F8D84A" bindchange="toggleBackgroundRemoval" />
-      </view>
-
       <view class="setting-item actionable" bindtap="openOutlineSheet">
         <view>
           <view class="setting-name">描边增强</view>
           <view class="setting-desc">提升主体轮廓识别度</view>
         </view>
         <view class="setting-value">{{selectedOutlineLabel}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="sheet-mask" wx:if="{{showPaletteSheet}}" bindtap="closePaletteSheet"></view>
+  <view class="setting-sheet palette-sheet" wx:if="{{showPaletteSheet}}">
+    <view class="sheet-handle"></view>
+    <view class="sheet-head">
+      <view class="sheet-title">品牌色卡</view>
+      <view class="sheet-close" bindtap="closePaletteSheet">×</view>
+    </view>
+    <view class="palette-current-card">
+      <view>
+        <view class="palette-current-title">Mard 参考色卡</view>
+        <view class="palette-current-desc">当前版本默认使用 Mard 参考色卡 · 244 色</view>
+      </view>
+      <view class="palette-current-tag">已选</view>
+    </view>
+    <view class="palette-section-title">颜色数量</view>
+    <view class="palette-hint">人像、头像、复杂照片建议选择 36 色、48 色或 64 色。颜色越多，材料准备和制作难度也会增加。</view>
+    <view class="color-limit-list">
+      <view
+        wx:for="{{colorLimitOptions}}"
+        wx:key="value"
+        class="color-limit-item {{selectedColorLimit === item.value ? 'active' : ''}}"
+        data-type="colorLimit"
+        data-value="{{item.value}}"
+        bindtap="selectOption"
+      >
+        <view>
+          <view class="color-limit-title">{{item.label}}</view>
+          <view class="color-limit-desc">{{item.desc}}</view>
+        </view>
+        <view class="outline-check" wx:if="{{selectedColorLimit === item.value}}">✓</view>
+      </view>
+    </view>
+    <view class="palette-section-title">图像类型</view>
+    <view class="color-limit-list">
+      <view
+        wx:for="{{photoModeOptions}}"
+        wx:key="value"
+        class="color-limit-item {{(item.value === 'photo' && photoMode) || (item.value === 'normal' && !photoMode) ? 'active' : ''}}"
+        data-type="photoMode"
+        data-value="{{item.value}}"
+        bindtap="selectOption"
+      >
+        <view>
+          <view class="color-limit-title">{{item.label}}</view>
+          <view class="color-limit-desc">{{item.desc}}</view>
+        </view>
+        <view class="outline-check" wx:if="{{(item.value === 'photo' && photoMode) || (item.value === 'normal' && !photoMode)}}">✓</view>
       </view>
     </view>
   </view>
@@ -121,7 +164,7 @@
     <button class="btn-primary {{imageSelected && !generating ? '' : 'disabled'}}" hover-class="none" disabled="{{!imageSelected || generating}}" bindtap="startGenerate">{{generating ? generateText : '开始转换'}}</button>
   </view>
 
-  <canvas canvas-id="patternSourceCanvas" class="pattern-source-canvas"></canvas>
+  <canvas wx:if="{{samplingCanvasVisible}}" type="2d" id="patternSourceCanvas" class="pattern-source-canvas"></canvas>
   <image-edit-modal
     visible="{{showImageEditor}}"
     image-path="{{editorSourceImagePath}}"

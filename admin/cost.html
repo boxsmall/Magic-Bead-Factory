@@ -4,10 +4,9 @@
 <body>
   <script src="assets/admin.js"></script>
   <script>
-    adminShell('cost', '成本统计', '按去背景、云上传和任务量估算运营成本。', `
+    adminShell('cost', '成本统计', '按云上传和任务量估算运营成本。', `
       <section class="stats">
         <div class="stat"><div class="stat-label">总成本</div><div id="totalCost" class="stat-value">¥0.00</div><div class="stat-note">按 API 配置计算</div></div>
-        <div class="stat"><div class="stat-label">去背景调用</div><div id="segmentCount" class="stat-value">0</div><div class="stat-note">backgroundRemovalStatus=success</div></div>
         <div class="stat"><div class="stat-label">云上传</div><div id="uploadCount" class="stat-value">0</div><div class="stat-note">uploadMode=cloud</div></div>
         <div class="stat"><div class="stat-label">失败任务</div><div id="failedCount" class="stat-value">0</div><div class="stat-note">需要排查</div></div>
       </section>
@@ -18,14 +17,11 @@
     `)
     const store = getStore()
     const stats = calculateStats(store)
-    const segmentApi = store.api_configs.find(i => i.key === 'aliyun_segment') || { costPerCall: 0.03 }
     const storageApi = store.api_configs.find(i => i.key === 'cloud_storage') || { costPerCall: 0.002 }
     const rows = [
-      ['阿里云去背景', stats.segmentSuccess, Number(segmentApi.costPerCall || 0)],
       ['微信云存储上传', stats.cloudUploads, Number(storageApi.costPerCall || 0)]
     ]
     document.getElementById('totalCost').textContent = money(stats.estimatedCost)
-    document.getElementById('segmentCount').textContent = stats.segmentSuccess
     document.getElementById('uploadCount').textContent = stats.cloudUploads
     document.getElementById('failedCount').textContent = stats.failed
     document.getElementById('rows').innerHTML = rows.map(row => `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${money(row[2])}</td><td><strong>${money(row[1] * row[2])}</strong></td></tr>`).join('')

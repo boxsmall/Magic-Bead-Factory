@@ -14,6 +14,9 @@ Page({
     patternSize: '',
     beadCount: 0,
     colorCount: 0,
+    colorLimit: 0,
+    photoMode: false,
+    photoModeLabel: '',
     gridSize: 0,
     saved: false,
     pngExported: false,
@@ -37,7 +40,6 @@ Page({
       { label: '颜色不准', value: 'color_wrong' },
       { label: '图纸太糊', value: 'too_blurry' },
       { label: '主体没识别出来', value: 'subject_missing' },
-      { label: '背景没去干净', value: 'background_dirty' },
       { label: '预览不完整', value: 'preview_incomplete' },
       { label: '导出失败', value: 'export_failed' },
       { label: '其他问题', value: 'other' }
@@ -56,10 +58,13 @@ Page({
       taskReady: true,
       taskId: task.taskId,
       originImage: task.originImage,
-      statusText: `${task.palette} · ${task.patternSize} · ${task.colorCount} 色 · ${task.beadCount} 颗`,
+      statusText: `${task.palette} · ${task.patternSize} · ${task.photoModeLabel || '普通图片'} · 实际 ${task.colorCount} 色 / 上限 ${task.colorLimit || task.colorCount} 色 · ${task.beadCount} 颗`,
       patternSize: task.patternSize,
       beadCount: task.beadCount,
       colorCount: task.colorCount,
+      colorLimit: task.colorLimit || task.colorCount,
+      photoMode: task.photoMode === true,
+      photoModeLabel: task.photoModeLabel || '普通图片',
       gridSize: task.gridSize,
       grid: task.grid,
       materials: task.materials
@@ -350,7 +355,7 @@ Page({
     ctx.setFontSize(14)
     ctx.setTextAlign('left')
     ctx.setTextBaseline('middle')
-    ctx.fillText(`颜色对照表 ${this.data.patternSize}｜${this.data.colorCount} 色｜${this.data.beadCount} 颗`, layout.x, layout.y)
+    ctx.fillText(`颜色对照表 ${this.data.patternSize}｜实际 ${this.data.colorCount} 色 / 上限 ${this.data.colorLimit || this.data.colorCount} 色｜${this.data.beadCount} 颗`, layout.x, layout.y)
 
     this.data.materials.forEach((item, index) => {
       const col = index % layout.columns
@@ -413,6 +418,9 @@ Page({
       pngTempPath: this.data.pngTempPath,
       size: this.data.patternSize,
       colors: this.data.colorCount,
+      colorLimit: this.data.colorLimit || this.data.colorCount,
+      photoMode: this.data.photoMode,
+      photoModeLabel: this.data.photoModeLabel,
       beadCount: this.data.beadCount,
       palette: draft.palette || 'Mard 244 色',
       date: this.formatDate(new Date()),

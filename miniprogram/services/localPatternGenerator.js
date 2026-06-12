@@ -5,11 +5,10 @@ const {
 
 function generatePatternFromImage(page, options) {
   const size = parseSize(options.size)
-  const canvasId = options.canvasId || 'patternSourceCanvas'
+  const canvasSelector = options.canvasSelector || '#patternSourceCanvas'
 
   return validateImagePath(options.imagePath)
-    .then((imageInfo) => drawImageToGridCanvas(page, canvasId, options.imagePath, size, imageInfo))
-    .then(() => readCanvasPixels(page, canvasId, size))
+    .then((imageInfo) => readCanvas2DPixels(page, canvasSelector, options.imagePath, size, imageInfo))
     .then((pixels) => {
       if (!pixels.length) {
         throw new Error('empty pixel data')
@@ -34,21 +33,91 @@ function validateImagePath(imagePath) {
   })
 }
 
-function drawImageToGridCanvas(page, canvasId, imagePath, size, imageInfo) {
-  return new Promise((resolve, reject) => {
-    try {
-      const ctx = wx.createCanvasContext(canvasId, page)
-      const drawRect = calculateAspectFitRect(imageInfo, size)
-      ctx.setFillStyle('#FFFFFF')
-      ctx.fillRect(0, 0, size.width, size.height)
-      ctx.drawImage(imagePath, drawRect.x, drawRect.y, drawRect.width, drawRect.height)
+function readCanvas2DPixels(page, canvasSelector, imagePath, size, imageInfo) {
+  return readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, 0)
+}
 
-      ctx.draw(false, () => {
-        setTimeout(resolve, 180)
-      })
-    } catch (error) {
-      reject(wrapError('drawImageToGridCanvas exception', error))
+function readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, attempt) {
+  return getCanvas2DNode(page, canvasSelector)
+    .then((canvas) => drawImageToCanvas2D(canvas, imagePath, size, imageInfo))
+    .then((imageData) => convertImageDataToPixels(imageData))
+    .catch((error) => {
+      if (attempt >= 3) {
+        throw wrapError('canvas2d getImageData failed', error)
+      }
+
+      return delay(120 + attempt * 120)
+        .then(() => readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, attempt + 1))
+    })
+}
+
+function getCanvas2DNode(page, canvasSelector) {
+  return new Promise((resolve, reject) => {
+    const query = wx.createSelectorQuery().in(page)
+    query.select(canvasSelector).fields({ node: true, size: true }).exec((res) => {
+      const canvas = res && res[0] && res[0].node
+      if (!canvas) {
+        reject(new Error(`canvas node not found: ${canvasSelector}`))
+        return
+      }
+      resolve(canvas)
+    })
+  })
+}
+
+function drawImageToCanvas2D(canvas, imagePath, size, imageInfo) {
+  return new Promise((resolve, reject) => {
+    const ctx = canvas.getContext('2d')
+    if (!ctx || !canvas.createImage) {
+      reject(new Error('Canvas 2D is unavailable'))
+      return
     }
+
+    canvas.width = size.width
+    canvas.height = size.height
+    ctx.clearRect(0, 0, size.width, size.height)
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(0, 0, size.width, size.height)
+
+    const image = canvas.createImage()
+    image.onload = () => {
+      try {
+        const drawRect = calculateAspectFitRect(imageInfo, size)
+        ctx.drawImage(image, drawRect.x, drawRect.y, drawRect.width, drawRect.height)
+        const imageData = ctx.getImageData(0, 0, size.width, size.height)
+        resolve(imageData)
+      } catch (error) {
+        reject(error)
+      }
+    }
+    image.onerror = (error) => {
+      reject(wrapError('canvas2d image load failed', error))
+    }
+    image.src = imagePath
+  })
+}
+
+function convertImageDataToPixels(imageData) {
+  const data = imageData && imageData.data
+  if (!data || !data.length) {
+    throw new Error('empty image data')
+  }
+
+  const pixels = []
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = data[i + 3] / 255
+    const r = Math.round(data[i] * alpha + 255 * (1 - alpha))
+    const g = Math.round(data[i + 1] * alpha + 255 * (1 - alpha))
+    const b = Math.round(data[i + 2] * alpha + 255 * (1 - alpha))
+    pixels.push([r, g, b])
+  }
+
+  return pixels
+}
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
   })
 }
 
@@ -67,30 +136,6 @@ function calculateAspectFitRect(imageInfo, size) {
   }
 }
 
-function readCanvasPixels(page, canvasId, size) {
-  return new Promise((resolve, reject) => {
-    wx.canvasGetImageData({
-      canvasId,
-      x: 0,
-      y: 0,
-      width: size.width,
-      height: size.height,
-      success: (res) => {
-        const pixels = []
-        for (let i = 0; i < res.data.length; i += 4) {
-          const alpha = res.data[i + 3] / 255
-          const r = Math.round(res.data[i] * alpha + 255 * (1 - alpha))
-          const g = Math.round(res.data[i + 1] * alpha + 255 * (1 - alpha))
-          const b = Math.round(res.data[i + 2] * alpha + 255 * (1 - alpha))
-          pixels.push([r, g, b])
-        }
-        resolve(pixels)
-      },
-      fail: (error) => reject(wrapError('canvasGetImageData failed', error))
-    }, page)
-  })
-}
-
 function wrapError(stage, error) {
   const message = error && error.errMsg
     ? error.errMsg
@@ -100,6 +145,7 @@ function wrapError(stage, error) {
 
 function buildPatternTask(options, size, pixels) {
   const colorLimit = Number(options.colorLimit) || 24
+  const photoMode = options.photoMode === true || options.photoMode === 'photo'
   const initialGrid = pixels.map((pixel) => {
     const color = findNearestColor(pixel, markColors)
     return {
@@ -107,7 +153,7 @@ function buildPatternTask(options, size, pixels) {
       color: color.hex
     }
   })
-  const selectedColors = pickDominantColors(initialGrid, colorLimit)
+  const selectedColors = pickDominantColors(initialGrid, colorLimit, pixels, photoMode)
   const grid = pixels.map((pixel) => {
     const color = findNearestColor(pixel, selectedColors)
     return {
@@ -125,16 +171,16 @@ function buildPatternTask(options, size, pixels) {
     originImage: options.imagePath,
     imageId: options.imageId || '',
     imageUrl: options.imageUrl || options.imagePath,
-    cutoutImageUrl: options.cutoutImageUrl || options.imagePath,
-    backgroundRemovalStatus: options.backgroundRemovalStatus || 'skipped',
-    backgroundRemovalReason: options.backgroundRemovalReason || '',
     uploadMode: options.uploadMode || 'local',
     palette: options.palette || defaultPalette.displayName,
     paletteId: options.paletteId || defaultPalette.id,
     patternSize: `${size.width}×${size.height}`,
     beadCount: size.width * size.height,
     colorCount: materials.length,
-    useBackgroundRemoval: !!options.useBackgroundRemoval,
+    colorLimit,
+    colorLimitLabel: options.colorLimitLabel || `${colorLimit} 色`,
+    photoMode,
+    photoModeLabel: options.photoModeLabel || (photoMode ? '人像/照片' : '普通图片'),
     outline: options.outline || 'light',
     gridSize: size.width,
     grid: outlinedGrid,
@@ -219,10 +265,11 @@ function mergePalettes(primary, fallback) {
     })
 }
 
-function pickDominantColors(grid, limit) {
+function pickDominantColors(grid, limit, pixels, photoMode) {
   const countMap = {}
-  grid.forEach((cell) => {
-    countMap[cell.code] = (countMap[cell.code] || 0) + 1
+  grid.forEach((cell, index) => {
+    const weight = photoMode ? getPhotoModeWeight(pixels[index]) : 1
+    countMap[cell.code] = (countMap[cell.code] || 0) + weight
   })
 
   const dominantCodes = Object.keys(countMap)
@@ -232,6 +279,68 @@ function pickDominantColors(grid, limit) {
   return dominantCodes
     .map((code) => markColors.find((color) => color.code === code))
     .filter(Boolean)
+}
+
+function getPhotoModeWeight(rgb) {
+  const hsl = rgbToHsl(rgb)
+  let weight = 1
+
+  if (isSkinToneHsl(hsl)) {
+    weight += 1.4
+  }
+  if (isHairOrShadowHsl(hsl)) {
+    weight += 0.8
+  }
+  if (hsl.l > 0.28 && hsl.l < 0.72 && hsl.s > 0.08) {
+    weight += 0.25
+  }
+
+  return weight
+}
+
+function isSkinToneHsl(hsl) {
+  return (
+    ((hsl.h >= 0 && hsl.h <= 55) || hsl.h >= 340) &&
+    hsl.s >= 0.08 &&
+    hsl.s <= 0.72 &&
+    hsl.l >= 0.28 &&
+    hsl.l <= 0.88
+  )
+}
+
+function isHairOrShadowHsl(hsl) {
+  return hsl.l >= 0.08 && hsl.l <= 0.38 && hsl.s >= 0.05
+}
+
+function rgbToHsl(rgb) {
+  const r = (rgb && rgb[0] ? rgb[0] : 0) / 255
+  const g = (rgb && rgb[1] ? rgb[1] : 0) / 255
+  const b = (rgb && rgb[2] ? rgb[2] : 0) / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+
+  if (max === min) {
+    return { h: 0, s: 0, l }
+  }
+
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  let h
+
+  if (max === r) {
+    h = (g - b) / d + (g < b ? 6 : 0)
+  } else if (max === g) {
+    h = (b - r) / d + 2
+  } else {
+    h = (r - g) / d + 4
+  }
+
+  return {
+    h: h * 60,
+    s,
+    l
+  }
 }
 
 function findNearestColor(rgb, palette) {

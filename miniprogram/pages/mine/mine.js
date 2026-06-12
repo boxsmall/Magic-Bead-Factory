@@ -194,7 +194,8 @@ Page({
       imagePath: pattern.imagePath,
       palette: pattern.palette,
       size: pattern.size,
-      colorLimit: pattern.colors
+      colorLimit: pattern.colorLimit || pattern.colors,
+      photoModeLabel: pattern.photoModeLabel
     }
     const query = pattern.taskId ? `?taskId=${pattern.taskId}` : ''
     wx.navigateTo({ url: `/pages/result/result${query}` })

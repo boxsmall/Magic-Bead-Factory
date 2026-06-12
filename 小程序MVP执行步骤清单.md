@@ -17,7 +17,7 @@
 - [x] 实时裁剪、拖动、缩放、旋转
 - [x] 选择画布尺寸
 - [x] 选择描边增强
-- [x] AI 去背景接入
+- [x] 旧分割抠图能力已从当前版本移除
 - [x] 真实图片像素生成拼豆图纸
 - [x] 色卡匹配和材料统计
 - [x] 结果页完整预览
@@ -54,7 +54,7 @@
 
 ### 上线前收口项
 
-- [ ] 真机完整回归：上传、裁剪/缩放/旋转、AI 去背景、生成、三视图预览、PNG 导出、保存、历史回看、删除、用户资料。
+- [ ] 真机完整回归：上传、裁剪/缩放/旋转、生成、三视图预览、PNG 导出、保存、历史回看、删除、用户资料。
 - [ ] 云数据库索引检查：`user_profiles.openid/userId/status/memberLevel`、`generation_tasks.openid/userId/createdAt`、`user_patterns.openid/userId/createdAt`。
 - [ ] 云数据库权限检查：用户集合最小权限，后台写入仅通过 `adminApi` 和 `ADMIN_TOKEN`。
 - [ ] 部署文档回归：确认云函数、云托管、环境变量、后台 API 地址和数据库集合说明一致。
@@ -90,17 +90,10 @@
 - [x] 生成流程改为本地真实取样：`miniprogram/services/localPatternGenerator.js` 从用户裁剪后的图片读取像素并匹配真实色卡。
 - [x] 已移除 Mock 兜底：生成失败时提示失败，不再展示假图纸。
 - [x] 新增 `云开发部署步骤.md`。
-- [x] 新增去背景云函数骨架 `cloudfunctions/imageSegmenter`。
-- [x] 新增小程序去背景服务 `miniprogram/services/backgroundRemoval.js`。
-- [x] 制作页生成前接入去背景步骤，未配置阿里云时自动跳过并继续生成。
-- [x] `imageSegmenter` 接入阿里云 `SegmentCommonImage` SDK，密钥从云函数环境变量读取。
 - [x] 新增 `.gitignore`，避免提交 `AccessKey.csv`。
 - [x] 云函数已增加 30 秒超时配置。
 - [x] `beadProcessor` 已通过微信开发者工具 CLI 部署成功。
-- [x] `imageSegmenter` 已通过微信开发者工具 CLI 部署成功。
 - [x] 新增 `复制阿里云环境变量到剪贴板.ps1`，用于从 `AccessKey.csv` 复制环境变量格式。
-- [x] 在云开发控制台为 `imageSegmenter` 配置阿里云环境变量。
-- [x] `imageSegmenter` 云端超时时间已调整为 30 秒。
 - [x] 本地安装并验证阿里云 SDK 导出类名。
 - [x] 修复首页跳转制作页：TabBar 页面必须使用 `switchTab`。
 - [x] 制作页上传图片后支持基础编辑：旋转、填满裁剪、完整留白、应用为方形制作图。
@@ -149,9 +142,8 @@
 - [x] 制作页专业参数 JS 语法检查通过。
 - [x] 真实任务存储服务可保存并读取 `local_real_` 任务。
 - [x] 当前云开发环境已配置，开发者工具中应优先走云存储上传；生成失败不会 Mock 兜底。
-- [x] 云端函数列表可查到 `beadProcessor` 和 `imageSegmenter`，状态为 Active。
-- [x] 微信 CLI 当前显示 `imageSegmenter` timeout 为 30 秒。
-- [x] 在开发者工具模拟器中跑一次完整制作流程，验证云上传、去背景和结果页。
+- [x] 云端函数列表可查到 `beadProcessor`、`dbSetup` 和 `adminApi`，状态为 Active。
+- [x] 在开发者工具模拟器中跑一次完整制作流程，验证云上传、生成和结果页。
 - [x] 将生成算法从示例像素矩阵改为读取用户编辑后图片的真实像素。
 - [x] 后台共享脚本 `admin/assets/admin.js` 通过 `node --check`。
 - [x] 后台云托管服务 `admin-server/server.js` 通过 `node --check`。
@@ -167,8 +159,7 @@
 - [x] 接入云开发/后端图片上传。
 - [x] 实现后端拼豆化算法 MVP。
 - [x] 生成图纸 PNG。
-- [x] 接入去背景调用骨架。
-- [x] 接入阿里云真实去背景 API。
+- [x] 移除旧分割抠图调用链，当前版本不再依赖第三方分割 API。
 - [x] 统一品牌文案。
 - [x] 压缩 Logo 资源。
 - [x] 清理示例页和 QuickStart 残留。
