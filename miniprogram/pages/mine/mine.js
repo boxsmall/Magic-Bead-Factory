@@ -193,9 +193,17 @@ Page({
     getApp().globalData.currentDraft = {
       imagePath: pattern.imagePath,
       palette: pattern.palette,
+      paletteId: pattern.paletteId || pattern.brandId || '',
+      brandId: pattern.brandId || pattern.paletteId || '',
+      brandName: pattern.brandName || '',
       size: pattern.size,
       colorLimit: pattern.colorLimit || pattern.colors,
-      photoModeLabel: pattern.photoModeLabel
+      photoModeLabel: pattern.photoModeLabel,
+      contentPreset: pattern.contentPreset || '',
+      contentPresetLabel: pattern.contentPresetLabel || '',
+      dithering: pattern.dithering === true,
+      useInventoryOnly: pattern.useInventoryOnly === true,
+      excludedColorCodes: pattern.excludedColorCodes || []
     }
     const query = pattern.taskId ? `?taskId=${pattern.taskId}` : ''
     wx.navigateTo({ url: `/pages/result/result${query}` })

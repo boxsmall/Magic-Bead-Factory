@@ -23,6 +23,7 @@
         <button class="tool-button" hover-class="none" bindtap="openImageEditor">重新编辑</button>
       </view>
       <view class="selected-tip">生成会严格使用上方确认后的画面</view>
+      <view wx:if="{{qualityWarningText}}" class="quality-warning">{{qualityWarningText}} 可继续生成。</view>
     </view>
   </view>
 
@@ -40,6 +41,14 @@
           <view class="setting-desc">选择品牌和颜色数量</view>
         </view>
         <view class="setting-value">{{paletteLabel}}</view>
+      </view>
+
+      <view class="setting-item actionable" bindtap="openPresetSheet">
+        <view>
+          <view class="setting-name">内容预设</view>
+          <view class="setting-desc">按图片类型调整生成策略</view>
+        </view>
+        <view class="setting-value">{{contentPresetLabel}}</view>
       </view>
 
       <view class="setting-item actionable" bindtap="openSizeSheet">
@@ -64,49 +73,120 @@
   <view class="setting-sheet palette-sheet" wx:if="{{showPaletteSheet}}">
     <view class="sheet-handle"></view>
     <view class="sheet-head">
-      <view class="sheet-title">品牌色卡</view>
+      <view>
+        <view class="sheet-title">选择色号集</view>
+        <view class="sheet-subtitle">决定这张图纸用哪一套豆子配色</view>
+      </view>
       <view class="sheet-close" bindtap="closePaletteSheet">×</view>
     </view>
-    <view class="palette-current-card">
+
+    <scroll-view class="brand-tabs" scroll-x="true" enhanced="true" show-scrollbar="false">
+      <view class="brand-tabs-inner">
+        <view
+          wx:for="{{paletteOptions}}"
+          wx:key="id"
+          class="brand-tab {{item.active ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          catchtap="selectPalette"
+        >
+          {{item.name}}
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="palette-section-row">
+      <view class="palette-section-title">品牌色号集</view>
+      <view class="palette-section-count">{{paletteSetOptions.length}}</view>
+      <view class="palette-section-note">不可修改</view>
+    </view>
+
+    <view class="palette-set-list">
+      <view
+        wx:for="{{paletteSetOptions}}"
+        wx:key="key"
+        class="palette-set-card {{item.selected ? 'active' : ''}}"
+        data-palette-id="{{item.paletteId}}"
+        data-color-limit="{{item.colorLimit}}"
+        data-title="{{item.title}}"
+        bindtap="selectPaletteSet"
+      >
+        <view class="palette-set-title-row">
+          <view class="palette-set-title">{{item.title}}</view>
+          <view wx:if="{{item.tag}}" class="palette-set-tag">{{item.tag}}</view>
+        </view>
+        <view class="palette-strip">
+          <view wx:for="{{item.swatches}}" wx:key="*this" wx:for-item="swatch" class="palette-strip-swatch" style="background: {{swatch}};"></view>
+        </view>
+        <view class="palette-set-footer">
+          <view
+            class="palette-view-all"
+            data-palette-id="{{item.paletteId}}"
+            data-color-limit="{{item.colorLimit}}"
+            data-title="{{item.title}}"
+            catchtap="openPaletteColorPreview"
+          >查看全部 {{item.colorLimit}} 色 ＞</view>
+          <view class="palette-set-select-text">{{item.selected ? '已选' : '点击选用'}}</view>
+          <view class="palette-set-check" wx:if="{{item.selected}}">✓</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="palette-advanced-title">高级选项</view>
+    <view class="sheet-switch-row">
       <view>
-        <view class="palette-current-title">Mard 参考色卡</view>
-        <view class="palette-current-desc">当前版本默认使用 Mard 参考色卡 · 244 色</view>
+        <view class="switch-title">抖动</view>
+        <view class="switch-desc">渐变更自然，但散点更多、制作更复杂。</view>
       </view>
-      <view class="palette-current-tag">已选</view>
+      <switch checked="{{dithering}}" bindchange="toggleDithering" color="#3B82F6" />
     </view>
-    <view class="palette-section-title">颜色数量</view>
-    <view class="palette-hint">人像、头像、复杂照片建议选择 36 色、48 色或 64 色。颜色越多，材料准备和制作难度也会增加。</view>
-    <view class="color-limit-list">
+
+    <view class="palette-sheet-spacer"></view>
+    <view class="palette-confirm-bar">
+      <view>
+        <view class="confirm-label">已选</view>
+        <view class="confirm-title">{{selectedPaletteSetTitle}} <text>{{selectedColorLimitLabel}}</text></view>
+      </view>
+      <button class="confirm-use-button" hover-class="none" bindtap="confirmPaletteSelection">确认选用</button>
+    </view>
+  </view>
+
+  <view class="color-preview-mask" wx:if="{{showPaletteColorPreview}}" catchtap="closePaletteColorPreview"></view>
+  <view class="color-preview-modal" wx:if="{{showPaletteColorPreview}}">
+    <view class="color-preview-head">
+      <view class="color-preview-title">{{paletteColorPreviewTitle}} <text>{{paletteColorPreviewCount}} 色</text></view>
+      <view class="color-preview-close" bindtap="closePaletteColorPreview">×</view>
+    </view>
+    <scroll-view class="color-preview-scroll" scroll-y="true" enhanced="true">
+      <view class="color-preview-grid">
+        <view wx:for="{{paletteColorPreviewColors}}" wx:key="code" class="color-preview-cell" style="background: {{item.hex}}; color: {{item.textColor}};">{{item.code}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="sheet-mask" wx:if="{{showPresetSheet}}" bindtap="closePresetSheet"></view>
+  <view class="setting-sheet preset-sheet" wx:if="{{showPresetSheet}}">
+    <view class="sheet-handle"></view>
+    <view class="sheet-head">
+      <view>
+        <view class="sheet-title">内容预设</view>
+        <view class="sheet-subtitle">按图片类型调整取色和保留细节的策略</view>
+      </view>
+      <view class="sheet-close" bindtap="closePresetSheet">×</view>
+    </view>
+    <view class="preset-list">
       <view
-        wx:for="{{colorLimitOptions}}"
+        wx:for="{{contentPresetOptions}}"
         wx:key="value"
-        class="color-limit-item {{selectedColorLimit === item.value ? 'active' : ''}}"
-        data-type="colorLimit"
+        class="preset-item {{contentPreset === item.value ? 'active' : ''}}"
+        data-type="contentPreset"
         data-value="{{item.value}}"
         bindtap="selectOption"
       >
         <view>
-          <view class="color-limit-title">{{item.label}}</view>
-          <view class="color-limit-desc">{{item.desc}}</view>
+          <view class="preset-title">{{item.label}}</view>
+          <view class="preset-desc">{{item.desc}}</view>
         </view>
-        <view class="outline-check" wx:if="{{selectedColorLimit === item.value}}">✓</view>
-      </view>
-    </view>
-    <view class="palette-section-title">图像类型</view>
-    <view class="color-limit-list">
-      <view
-        wx:for="{{photoModeOptions}}"
-        wx:key="value"
-        class="color-limit-item {{(item.value === 'photo' && photoMode) || (item.value === 'normal' && !photoMode) ? 'active' : ''}}"
-        data-type="photoMode"
-        data-value="{{item.value}}"
-        bindtap="selectOption"
-      >
-        <view>
-          <view class="color-limit-title">{{item.label}}</view>
-          <view class="color-limit-desc">{{item.desc}}</view>
-        </view>
-        <view class="outline-check" wx:if="{{(item.value === 'photo' && photoMode) || (item.value === 'normal' && !photoMode)}}">✓</view>
+        <view class="outline-check" wx:if="{{contentPreset === item.value}}">✓</view>
       </view>
     </view>
   </view>

@@ -700,6 +700,10 @@
   padding: 6rpx;
 }
 
+.export-mode-segmented .seg-item {
+  font-size: 26rpx;
+}
+
 .seg-item {
   height: 74rpx;
   display: flex;
@@ -709,6 +713,26 @@
   color: #4E5663;
   font-size: 30rpx;
   font-weight: 800;
+}
+
+.sheet-hint {
+  margin-top: 14rpx;
+  color: #6F7482;
+  font-size: 24rpx;
+  line-height: 1.45;
+}
+
+.export-progress {
+  margin-top: 22rpx;
+  min-height: 64rpx;
+  border-radius: 20rpx;
+  background: #EAF2FF;
+  color: #2563EB;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  font-weight: 900;
 }
 
 .seg-item.active {

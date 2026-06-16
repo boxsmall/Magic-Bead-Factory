@@ -1,4 +1,4 @@
-const { markColors } = require('../../data/palettes')
+const { getPaletteById, markColors } = require('../../data/palettes')
 const { getGenerationTask, saveGenerationTask } = require('../../services/generationStore')
 const { saveCloudGenerationTask, saveCloudPattern } = require('../../services/cloudTaskStore')
 const { recordSavedPattern } = require('../../services/userAccount')
@@ -16,14 +16,26 @@ Page({
     beadCount: 0,
     colorCount: 0,
     colorLimit: 0,
+    paletteId: '',
+    brandId: '',
+    brandName: '',
     photoMode: false,
     photoModeLabel: '',
+    contentPreset: 'normal',
+    contentPresetLabel: '普通',
+    dithering: false,
+    ditheringLabel: '未开启',
+    useInventoryOnly: false,
+    excludedColorCodes: [],
     gridSize: 0,
     saved: false,
     pngExported: false,
     pngTempPath: '',
     showExportSheet: false,
     exportQuality: 'high',
+    exportMode: 'full_and_pages',
+    exportProgressText: '',
+    exporting: false,
     exportGridColor: '#000000',
     exportMirrorX: false,
     exportMirrorY: false,
@@ -81,13 +93,22 @@ Page({
       taskReady: true,
       taskId: task.taskId,
       originImage: task.originImage,
-      statusText: `${task.palette} · ${task.patternSize} · ${task.photoModeLabel || '普通图片'} · 实际 ${task.colorCount} 色 / 上限 ${task.colorLimit || task.colorCount} 色 · ${task.beadCount} 颗`,
+      statusText: this.buildStatusText(task),
       patternSize: task.patternSize,
       beadCount: task.beadCount,
       colorCount: task.colorCount,
       colorLimit: task.colorLimit || task.colorCount,
+      paletteId: task.paletteId || task.brandId || '',
+      brandId: task.brandId || task.paletteId || '',
+      brandName: task.brandName || task.palette || '',
       photoMode: task.photoMode === true,
       photoModeLabel: task.photoModeLabel || '普通图片',
+      contentPreset: task.contentPreset || (task.photoMode ? 'portrait' : 'normal'),
+      contentPresetLabel: task.contentPresetLabel || task.photoModeLabel || '普通',
+      dithering: task.dithering === true,
+      ditheringLabel: task.dithering ? '已开启' : '未开启',
+      useInventoryOnly: task.useInventoryOnly === true,
+      excludedColorCodes: task.excludedColorCodes || [],
       gridSize: task.gridSize,
       materials,
       paletteColors,
@@ -111,10 +132,21 @@ Page({
     this.currentGrid = task.grid || []
     this.data.grid = this.currentGrid
     this.setData({
-      statusText: `${task.palette} · ${task.patternSize} · ${task.photoModeLabel || '普通图片'} · 实际 ${task.colorCount} 色 / 上限 ${task.colorLimit || task.colorCount} 色 · ${task.beadCount} 颗`,
+      statusText: this.buildStatusText(task),
       beadCount: task.beadCount,
       colorCount: task.colorCount,
       colorLimit: task.colorLimit || task.colorCount,
+      paletteId: task.paletteId || task.brandId || '',
+      brandId: task.brandId || task.paletteId || '',
+      brandName: task.brandName || task.palette || '',
+      photoMode: task.photoMode === true,
+      photoModeLabel: task.photoModeLabel || '普通图片',
+      contentPreset: task.contentPreset || (task.photoMode ? 'portrait' : 'normal'),
+      contentPresetLabel: task.contentPresetLabel || task.photoModeLabel || '普通',
+      dithering: task.dithering === true,
+      ditheringLabel: task.dithering ? '已开启' : '未开启',
+      useInventoryOnly: task.useInventoryOnly === true,
+      excludedColorCodes: task.excludedColorCodes || [],
       materials: task.materials || [],
       editDirty: task.edited === true,
       previewReady: false
@@ -133,6 +165,14 @@ Page({
   resolveTask(taskId) {
     if (taskId) return getGenerationTask(taskId)
     return null
+  },
+  buildStatusText(task) {
+    const flags = []
+    if (task.contentPresetLabel) flags.push(task.contentPresetLabel)
+    if (task.dithering) flags.push('抖动')
+    if (task.useInventoryOnly) flags.push('库存筛选')
+    const flagText = flags.length ? ` · ${flags.join(' · ')}` : ''
+    return `${task.palette || task.brandName || 'Mard 参考色卡'} · ${task.patternSize}${flagText} · 实际 ${task.colorCount} 色 / 上限 ${task.colorLimit || task.colorCount} 色 · ${task.beadCount} 颗`
   },
   switchTab(e) {
     this.setData({ activeTab: e.currentTarget.dataset.tab })
@@ -408,10 +448,21 @@ Page({
       },
       palette: baseTask.palette || draft.palette || 'Mard 244 色',
       paletteId: baseTask.paletteId || draft.paletteId || 'mard',
+      brandId: baseTask.brandId || draft.brandId || this.data.brandId || baseTask.paletteId || 'mard',
+      brandName: baseTask.brandName || draft.brandName || this.data.brandName || baseTask.palette || 'Mard',
       patternSize: this.data.patternSize,
       colorLimit: this.data.colorLimit || this.data.colorCount,
       photoMode: this.data.photoMode,
       photoModeLabel: this.data.photoModeLabel,
+      contentPreset: baseTask.contentPreset || draft.contentPreset || this.data.contentPreset || 'normal',
+      contentPresetLabel: baseTask.contentPresetLabel || draft.contentPresetLabel || this.data.contentPresetLabel || '普通',
+      dithering: baseTask.dithering === true || draft.dithering === true || this.data.dithering === true,
+      ditheringLabel: baseTask.ditheringLabel || draft.ditheringLabel || this.data.ditheringLabel || '未开启',
+      useInventoryOnly: baseTask.useInventoryOnly === true || draft.useInventoryOnly === true || this.data.useInventoryOnly === true,
+      availableColorCodes: baseTask.availableColorCodes || draft.availableColorCodes || [],
+      excludedColorCodes: baseTask.excludedColorCodes || draft.excludedColorCodes || this.data.excludedColorCodes || [],
+      qualityWarnings: baseTask.qualityWarnings || draft.qualityWarnings || [],
+      exportConfig: baseTask.exportConfig || null,
       gridSize: this.data.gridSize,
       grid,
       materials,
@@ -429,6 +480,8 @@ Page({
     return this.currentGrid
   },
   buildPaletteColors(materials) {
+    const task = this.currentTask || {}
+    const palette = getPaletteById(task.paletteId || task.brandId || this.data.paletteId || this.data.brandId)
     const seen = {}
     const fromMaterials = (materials || []).map((item) => ({
       code: item.code,
@@ -436,7 +489,7 @@ Page({
       name: item.name
     }))
     return fromMaterials
-      .concat(markColors.slice(0, 24).map((item) => ({ code: item.code, hex: item.hex, name: item.name })))
+      .concat((palette.colors || markColors).slice(0, 32).map((item) => ({ code: item.code, hex: item.hex, name: item.name })))
       .filter((item) => {
         if (!item || !item.code || seen[item.code]) return false
         seen[item.code] = true
@@ -471,7 +524,10 @@ Page({
   findColorByCode(code, colors) {
     const target = String(code || '')
     if (!target) return null
+    const task = this.currentTask || {}
+    const palette = getPaletteById(task.paletteId || task.brandId || this.data.paletteId || this.data.brandId)
     return (colors || this.data.paletteColors || markColors).find((item) => item.code === target) ||
+      (palette.colors || []).find((item) => item.code === target) ||
       markColors.find((item) => item.code === target) ||
       null
   },
@@ -680,6 +736,9 @@ Page({
   selectExportQuality(e) {
     this.setData({ exportQuality: e.currentTarget.dataset.value })
   },
+  selectExportMode(e) {
+    this.setData({ exportMode: e.currentTarget.dataset.value || 'full_and_pages' })
+  },
   selectExportGridColor(e) {
     this.setData({ exportGridColor: e.currentTarget.dataset.value })
   },
@@ -690,34 +749,71 @@ Page({
     this.setData({ exportMirrorY: e.detail.value })
   },
   async confirmExportPNG() {
-    wx.showLoading({ title: '生成 PNG' })
+    wx.showLoading({ title: '准备导出' })
+    this.setData({ exporting: true, exportProgressText: '' })
     try {
       this.refreshEditSummary()
-      const tempFilePath = await this.generatePatternPng()
-      const savedToAlbum = await this.savePngToAlbum(tempFilePath)
-      this.recordExport('png', tempFilePath)
+      const exportPlan = this.buildExportPlan()
+      const tempFilePaths = []
+      let savedCount = 0
+
+      if (this.data.exportMode === 'full' || this.data.exportMode === 'full_and_pages') {
+        wx.showLoading({ title: '导出完整图' })
+        const tempFilePath = await this.generatePatternPng()
+        tempFilePaths.push(tempFilePath)
+        if (await this.savePngToAlbum(tempFilePath)) savedCount += 1
+      }
+
+      if (this.data.exportMode === 'pages' || this.data.exportMode === 'full_and_pages') {
+        const pages = this.buildExportPages()
+        for (let index = 0; index < pages.length; index += 1) {
+          const progress = `正在导出 ${index + 1}/${pages.length}`
+          this.setData({ exportProgressText: progress })
+          wx.showLoading({ title: progress })
+          const pagePath = await this.generatePatternPagePng(pages[index])
+          tempFilePaths.push(pagePath)
+          if (await this.savePngToAlbum(pagePath)) savedCount += 1
+        }
+      }
+
+      const firstPath = tempFilePaths[0] || ''
+      this.recordExport('png', firstPath, exportPlan)
+      this.persistExportConfig(exportPlan)
       this.setData({
         showExportSheet: false,
         pngExported: true,
-        pngTempPath: tempFilePath
+        pngTempPath: firstPath,
+        exporting: false,
+        exportProgressText: ''
       })
       trackEvent('png_export_success', {
         taskId: this.data.taskId,
-        detail: { savedToAlbum }
+        detail: {
+          savedToAlbum: savedCount > 0,
+          savedCount,
+          exportMode: exportPlan.exportMode,
+          pageCount: exportPlan.pageCount
+        }
       })
       wx.hideLoading()
       wx.showToast({
-        title: savedToAlbum ? '已保存到相册' : 'PNG 已生成',
+        title: savedCount > 0 ? `已保存 ${savedCount} 张` : 'PNG 已生成',
         icon: 'success'
       })
     } catch (error) {
-      this.setData({ showExportSheet: false })
+      this.setData({ showExportSheet: false, exporting: false, exportProgressText: '' })
       wx.hideLoading()
-      trackError('png_export_failed', error, { taskId: this.data.taskId })
-      wx.showToast({ title: 'PNG 生成失败', icon: 'none' })
+      trackError('png_export_failed', error, {
+        taskId: this.data.taskId,
+        detail: {
+          exportMode: this.data.exportMode,
+          progress: this.data.exportProgressText
+        }
+      })
+      wx.showToast({ title: error && error.message ? error.message : 'PNG 生成失败', icon: 'none' })
     }
   },
-  recordExport(type, filePath) {
+  recordExport(type, filePath, exportPlan = {}) {
     const logs = wx.getStorageSync('generation_export_logs') || []
     logs.unshift({
       id: `${type}_${Date.now()}`,
@@ -726,9 +822,41 @@ Page({
       filePath: filePath || '',
       patternSize: this.data.patternSize,
       beadCount: this.data.beadCount,
+      exportMode: exportPlan.exportMode || this.data.exportMode,
+      pageCount: exportPlan.pageCount || 1,
+      cellSize: exportPlan.cellSize || 0,
+      gridSize: exportPlan.gridSize || this.data.gridSize,
+      estimatedPixels: exportPlan.estimatedPixels || 0,
+      fileSizeLimitMB: exportPlan.fileSizeLimitMB || 20,
       createdAt: Date.now()
     })
     wx.setStorageSync('generation_export_logs', logs.slice(0, 100))
+  },
+  persistExportConfig(exportPlan) {
+    const task = this.buildCurrentTask()
+    task.exportConfig = {
+      exportMode: exportPlan.exportMode,
+      pageCount: exportPlan.pageCount,
+      cellSize: exportPlan.cellSize,
+      gridSize: exportPlan.gridSize,
+      estimatedPixels: exportPlan.estimatedPixels,
+      fileSizeLimitMB: exportPlan.fileSizeLimitMB
+    }
+    this.currentTask = task
+    saveGenerationTask(task)
+  },
+  buildExportPlan() {
+    const fullMetrics = this.getFullExportMetrics()
+    const pages = this.buildExportPages()
+    const pageCount = this.data.exportMode === 'full' ? 1 : (this.data.exportMode === 'pages' ? pages.length : pages.length + 1)
+    return {
+      exportMode: this.data.exportMode,
+      pageCount,
+      cellSize: fullMetrics.cellSize,
+      gridSize: this.data.gridSize,
+      estimatedPixels: fullMetrics.canvasWidth * fullMetrics.canvasHeight,
+      fileSizeLimitMB: 20
+    }
   },
   async preparePreviewImages() {
     try {
@@ -831,13 +959,9 @@ Page({
         return
       }
 
-      const qualityCellSizeMap = {
-        high: gridSize > 64 ? 20 : 24,
-        medium: gridSize > 64 ? 16 : 20,
-        low: gridSize > 64 ? 12 : 16
-      }
       const materials = this.buildMaterialStats(cells)
-      const cellSize = qualityCellSizeMap[this.data.exportQuality] || qualityCellSizeMap.high
+      const metrics = this.getFullExportMetrics()
+      const cellSize = metrics.cellSize
       const axisSize = 28
       const titleHeight = 76
       const footerGap = 34
@@ -883,7 +1007,7 @@ Page({
 
         if (!cell || !cell.code) continue
         ctx.setFillStyle(this.getReadableTextColor(cell.color))
-        ctx.setFontSize(Math.max(7, Math.floor(cellSize * 0.33)))
+        ctx.setFontSize(Math.max(9, Math.floor(cellSize * 0.38)))
         ctx.setTextAlign('center')
         ctx.setTextBaseline('middle')
         ctx.fillText(cell.code, x + cellSize / 2, y + cellSize / 2)
@@ -914,13 +1038,200 @@ Page({
       })
     })
   },
+  getFullExportMetrics() {
+    const gridSize = Number(this.data.gridSize) || 0
+    const high = gridSize >= 100 ? 24 : (gridSize >= 80 ? 26 : (gridSize > 64 ? 24 : 24))
+    const medium = gridSize >= 100 ? 20 : (gridSize >= 80 ? 22 : 20)
+    const low = gridSize >= 100 ? 16 : (gridSize >= 80 ? 18 : 16)
+    const qualityCellSizeMap = { high, medium, low }
+    const cellSize = qualityCellSizeMap[this.data.exportQuality] || high
+    const axisSize = 28
+    const titleHeight = 76
+    const footerGap = 34
+    const swatchWidth = 72
+    const swatchGap = 10
+    const swatchHeight = 58
+    const footerLabelHeight = 34
+    const gridPixels = gridSize * cellSize
+    const canvasWidth = gridPixels + axisSize * 2
+    const materials = this.buildMaterialStats(this.getGrid())
+    const footerColumns = Math.max(1, Math.floor((canvasWidth - swatchGap) / (swatchWidth + swatchGap)))
+    const footerRows = Math.ceil(materials.length / footerColumns)
+    const footerHeight = footerLabelHeight + footerRows * (swatchHeight + swatchGap) + 24
+    const canvasHeight = titleHeight + axisSize + gridPixels + axisSize + footerGap + footerHeight
+    return { cellSize, canvasWidth, canvasHeight }
+  },
+  buildExportPages() {
+    const gridSize = Number(this.data.gridSize) || 0
+    const pageSize = gridSize >= 80 ? 40 : 32
+    const pages = []
+    let pageNumber = 1
+    for (let row = 0; row < gridSize; row += pageSize) {
+      for (let col = 0; col < gridSize; col += pageSize) {
+        pages.push({
+          pageNumber,
+          rowStart: row,
+          rowEnd: Math.min(gridSize - 1, row + pageSize - 1),
+          colStart: col,
+          colEnd: Math.min(gridSize - 1, col + pageSize - 1),
+          pageSize
+        })
+        pageNumber += 1
+      }
+    }
+    return pages
+  },
+  generatePatternPagePng(page) {
+    return new Promise((resolve, reject) => {
+      const gridSize = this.data.gridSize
+      const colCount = page.colEnd - page.colStart + 1
+      const rowCount = page.rowEnd - page.rowStart + 1
+      const cellSize = 38
+      const axisSize = 42
+      const titleHeight = 92
+      const footerHeight = 110
+      const gridPixelsX = colCount * cellSize
+      const gridPixelsY = rowCount * cellSize
+      const canvasWidth = gridPixelsX + axisSize * 2
+      const canvasHeight = titleHeight + axisSize + gridPixelsY + axisSize + footerHeight
+      const gridStartX = axisSize
+      const gridStartY = titleHeight + axisSize
+      const ctx = wx.createCanvasContext('patternExportCanvas', this)
+
+      ctx.setFillStyle('#FFFFFF')
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight)
+      ctx.setFillStyle('#2E3138')
+      ctx.setTextAlign('center')
+      ctx.setTextBaseline('middle')
+      ctx.setFontSize(28)
+      ctx.fillText(`局部分页 ${page.pageNumber}`, canvasWidth / 2, 30)
+      ctx.setFontSize(16)
+      ctx.setFillStyle('#6F7482')
+      ctx.fillText(`行 ${page.rowStart + 1}-${page.rowEnd + 1} · 列 ${page.colStart + 1}-${page.colEnd + 1} · ${this.data.patternSize}`, canvasWidth / 2, 62)
+
+      this.drawPartialAxis(ctx, page, gridStartX, titleHeight, gridPixelsX, axisSize, 'top')
+      this.drawPartialAxis(ctx, page, gridStartX, gridStartY + gridPixelsY, gridPixelsX, axisSize, 'bottom')
+      this.drawPartialAxis(ctx, page, 0, gridStartY, gridPixelsY, axisSize, 'left')
+      this.drawPartialAxis(ctx, page, gridStartX + gridPixelsX, gridStartY, gridPixelsY, axisSize, 'right')
+
+      for (let row = page.rowStart; row <= page.rowEnd; row += 1) {
+        for (let col = page.colStart; col <= page.colEnd; col += 1) {
+          const cell = this.getExportCellByCoordinate(col, row)
+          const x = gridStartX + (col - page.colStart) * cellSize
+          const y = gridStartY + (row - page.rowStart) * cellSize
+          ctx.setFillStyle(cell && cell.code ? cell.color : '#FFFFFF')
+          ctx.fillRect(x, y, cellSize, cellSize)
+          ctx.setStrokeStyle(this.data.exportGridColor)
+          ctx.setLineWidth(1)
+          ctx.strokeRect(x, y, cellSize, cellSize)
+          if (cell && cell.code) {
+            ctx.setFillStyle(this.getReadableTextColor(cell.color))
+            ctx.setTextAlign('center')
+            ctx.setTextBaseline('middle')
+            ctx.setFontSize(15)
+            ctx.fillText(cell.code, x + cellSize / 2, y + cellSize / 2)
+          }
+        }
+      }
+
+      this.drawPartialFooter(ctx, page, {
+        x: 16,
+        y: gridStartY + gridPixelsY + axisSize + 28,
+        width: canvasWidth - 32
+      })
+
+      ctx.draw(false, () => {
+        wx.canvasToTempFilePath({
+          canvasId: 'patternExportCanvas',
+          width: canvasWidth,
+          height: canvasHeight,
+          destWidth: canvasWidth,
+          destHeight: canvasHeight,
+          fileType: 'png',
+          success: (res) => resolve(res.tempFilePath),
+          fail: (error) => reject(new Error(`局部分页 ${page.pageNumber} 保存失败：${error.errMsg || error.message || '未知原因'}`))
+        }, this)
+      })
+    })
+  },
   getExportCell(index) {
     const gridSize = this.data.gridSize
     const x = index % gridSize
     const y = Math.floor(index / gridSize)
+    return this.getExportCellByCoordinate(x, y)
+  },
+  getExportCellByCoordinate(x, y) {
+    const gridSize = this.data.gridSize
     const sourceX = this.data.exportMirrorX ? gridSize - 1 - x : x
     const sourceY = this.data.exportMirrorY ? gridSize - 1 - y : y
     return this.getGrid()[sourceY * gridSize + sourceX]
+  },
+  drawPartialAxis(ctx, page, x, y, gridPixels, axisSize, position) {
+    const count = position === 'top' || position === 'bottom'
+      ? page.colEnd - page.colStart + 1
+      : page.rowEnd - page.rowStart + 1
+    const start = position === 'top' || position === 'bottom' ? page.colStart : page.rowStart
+    const cellSize = gridPixels / count
+    ctx.setFillStyle('#FFD41F')
+    if (position === 'top' || position === 'bottom') {
+      ctx.fillRect(x, y, gridPixels, axisSize)
+      for (let i = 0; i < count; i += 1) {
+        const left = x + i * cellSize
+        ctx.setStrokeStyle('#C99A00')
+        ctx.strokeRect(left, y, cellSize, axisSize)
+        if (i === 0 || (start + i + 1) % 5 === 0 || i === count - 1) {
+          ctx.setFillStyle('#2E3138')
+          ctx.setTextAlign('center')
+          ctx.setTextBaseline('middle')
+          ctx.setFontSize(11)
+          ctx.fillText(String(start + i + 1), left + cellSize / 2, y + axisSize / 2)
+        }
+      }
+      return
+    }
+
+    ctx.fillRect(x, y, axisSize, gridPixels)
+    for (let i = 0; i < count; i += 1) {
+      const top = y + i * cellSize
+      ctx.setStrokeStyle('#C99A00')
+      ctx.strokeRect(x, top, axisSize, cellSize)
+      if (i === 0 || (start + i + 1) % 5 === 0 || i === count - 1) {
+        ctx.setFillStyle('#2E3138')
+        ctx.setTextAlign('center')
+        ctx.setTextBaseline('middle')
+        ctx.setFontSize(11)
+        ctx.fillText(String(start + i + 1), x + axisSize / 2, top + cellSize / 2)
+      }
+    }
+  },
+  drawPartialFooter(ctx, page, layout) {
+    const stats = {}
+    for (let row = page.rowStart; row <= page.rowEnd; row += 1) {
+      for (let col = page.colStart; col <= page.colEnd; col += 1) {
+        const cell = this.getExportCellByCoordinate(col, row)
+        if (!cell || !cell.code) continue
+        stats[cell.code] = (stats[cell.code] || 0) + 1
+      }
+    }
+    const materials = Object.keys(stats).map((code) => {
+      const color = this.findColorByCode(code) || { code, name: code, hex: '#000000' }
+      return { code, name: color.name, hex: color.hex, count: stats[code] }
+    }).sort((a, b) => b.count - a.count).slice(0, 12)
+
+    ctx.setFillStyle('#2E3138')
+    ctx.setFontSize(14)
+    ctx.setTextAlign('left')
+    ctx.setTextBaseline('middle')
+    ctx.fillText(`本页材料 ${materials.length} 色 · 第 ${page.pageNumber} 页`, layout.x, layout.y)
+    materials.forEach((item, index) => {
+      const x = layout.x + (index % 4) * Math.floor(layout.width / 4)
+      const y = layout.y + 28 + Math.floor(index / 4) * 26
+      ctx.setFillStyle(item.hex)
+      ctx.fillRect(x, y - 9, 18, 18)
+      ctx.setFillStyle('#2E3138')
+      ctx.setFontSize(12)
+      ctx.fillText(`${item.code} ${item.count}`, x + 24, y)
+    })
   },
   drawPreviewRuler(ctx, gridSize, x, y, gridPixels, rulerSize, position) {
     const cellSize = gridPixels / gridSize
@@ -1060,10 +1371,18 @@ Page({
       size: this.data.patternSize,
       colors: currentTask.colorCount,
       colorLimit: currentTask.colorLimit || currentTask.colorCount,
+      paletteId: currentTask.paletteId,
+      brandId: currentTask.brandId,
+      brandName: currentTask.brandName,
       photoMode: this.data.photoMode,
       photoModeLabel: this.data.photoModeLabel,
+      contentPreset: currentTask.contentPreset,
+      contentPresetLabel: currentTask.contentPresetLabel,
+      dithering: currentTask.dithering === true,
+      useInventoryOnly: currentTask.useInventoryOnly === true,
+      excludedColorCodes: currentTask.excludedColorCodes || [],
       beadCount: currentTask.beadCount,
-      palette: draft.palette || 'Mard 244 色',
+      palette: currentTask.palette || draft.palette || 'Mard 244 色',
       date: this.formatDate(new Date()),
       createdAt: Date.now()
     }

@@ -1,9 +1,18 @@
 const assert = require('assert')
 const {
   applyOutlineToGrid,
-  calculateAspectFitRect
+  calculateAspectFitRect,
+  buildPatternTask,
+  mapPixelsToGridWithDithering
 } = require('../miniprogram/services/localPatternGenerator')
-const { markColors } = require('../miniprogram/data/palettes')
+const {
+  buildEffectivePalette,
+  getPaletteById,
+  listPalettes,
+  markColors
+} = require('../miniprogram/data/palettes')
+const { analyzeImageQualityFromPixels } = require('../miniprogram/services/imageQuality')
+const { packTask, unpackTask } = require('../miniprogram/services/generationStore')
 
 function nearlyEqual(actual, expected) {
   assert(Math.abs(actual - expected) < 0.000001, `expected ${actual} to equal ${expected}`)
@@ -58,6 +67,94 @@ function nearlyEqual(actual, expected) {
   assert.notStrictEqual(light[0].code, grid[0].code)
   assert.notStrictEqual(strong[0].code, grid[0].code)
   assert.notStrictEqual(strong[0].code, light[0].code)
+}
+
+{
+  const palettes = listPalettes()
+  assert(palettes.length >= 5)
+  assert(getPaletteById('artkal').colors.length > 100)
+  assert(getPaletteById('perler').colors.length > 80)
+}
+
+{
+  const effective = buildEffectivePalette({
+    paletteId: 'artkal',
+    useInventoryOnly: true,
+    availableColorCodes: ['S01', 'S02', 'S03'],
+    excludedColorCodes: ['S02']
+  })
+  assert.strictEqual(effective.colors.length, 2)
+  assert(effective.colors.every((color) => color.code !== 'S02'))
+}
+
+{
+  const pixels = [
+    [238, 146, 124],
+    [238, 146, 124],
+    [41, 42, 43],
+    [41, 42, 43]
+  ]
+  const task = buildPatternTask({
+    imagePath: 'local.png',
+    paletteId: 'artkal',
+    colorLimit: 2,
+    availableColorCodes: ['S02', 'S13'],
+    useInventoryOnly: true,
+    excludedColorCodes: [],
+    contentPreset: 'anime',
+    dithering: false
+  }, { width: 2, height: 2 }, pixels)
+  assert.strictEqual(task.paletteId, 'artkal')
+  assert.strictEqual(task.brandId, 'artkal')
+  assert.strictEqual(task.useInventoryOnly, true)
+  assert(task.materials.every((item) => ['S02', 'S13'].includes(item.code)))
+  assert(task.colorCount <= 2)
+}
+
+{
+  const pixels = [
+    [238, 146, 124],
+    [120, 120, 120],
+    [41, 42, 43],
+    [238, 146, 124]
+  ]
+  const palette = ['S02', 'S07', 'S13'].map((code) => getPaletteById('artkal').colors.find((color) => color.code === code))
+  const grid = mapPixelsToGridWithDithering(pixels, { width: 2, height: 2 }, palette)
+  assert.strictEqual(grid.length, 4)
+  assert(grid.every((cell) => cell.empty || palette.some((color) => color.code === cell.code)))
+}
+
+{
+  const pixels = [
+    [238, 146, 124],
+    [41, 42, 43],
+    [238, 146, 124],
+    [41, 42, 43]
+  ]
+  const task = buildPatternTask({
+    imagePath: 'local.png',
+    paletteId: 'artkal',
+    colorLimit: 2,
+    contentPreset: 'normal',
+    dithering: true
+  }, { width: 2, height: 2 }, pixels)
+  const packed = packTask(task)
+  const unpacked = unpackTask(packed)
+  assert.strictEqual(unpacked.grid.length, 4)
+  assert.strictEqual(unpacked.paletteId, 'artkal')
+  unpacked.grid.forEach((cell) => {
+    if (!cell.code) return
+    const color = getPaletteById('artkal').colors.find((item) => item.code === cell.code)
+    assert(color)
+    assert.strictEqual(cell.color, color.hex)
+  })
+}
+
+{
+  const darkPixels = new Array(16).fill([18, 18, 18])
+  const warnings = analyzeImageQualityFromPixels(darkPixels, { width: 4, height: 4 })
+  assert(warnings.some((item) => item.type === 'too_dark'))
+  assert(warnings.some((item) => item.type === 'low_contrast'))
 }
 
 console.log('localPatternGenerator tests passed')

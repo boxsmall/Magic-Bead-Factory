@@ -1,4 +1,4 @@
-const { markColors } = require('../data/palettes')
+const { buildColorCodeMap, findPaletteColor } = require('../data/palettes')
 
 const TASK_INDEX_KEY = 'generation_task_index'
 const TASK_ITEM_PREFIX = 'generation_task_'
@@ -68,7 +68,7 @@ function packTask(task) {
 }
 
 function unpackTask(task) {
-  const codeMap = buildColorCodeMap()
+  const codeMap = buildColorCodeMap(task.paletteId || task.brandId)
   const gridSize = Number(task.gridSize) || 0
   const expectedLength = gridSize > 0 ? gridSize * gridSize : 0
   const gridCodes = String(task.gridCodes || '').split(',')
@@ -85,20 +85,13 @@ function unpackTask(task) {
           empty: true
         }
       }
-      const color = codeMap[code]
+      const color = codeMap[code] || findPaletteColor(task.paletteId || task.brandId, code)
       return {
         code,
         color: color ? color.hex : '#FFFFFF'
       }
     })
   }
-}
-
-function buildColorCodeMap() {
-  return markColors.reduce((map, color) => {
-    map[color.code] = color
-    return map
-  }, {})
 }
 
 module.exports = {

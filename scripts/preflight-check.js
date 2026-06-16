@@ -29,6 +29,7 @@ const expectedCollections = [
   'feedback_items',
   'api_configs',
   'palette_colors',
+  'user_available_colors',
   'safety_items',
   'logs'
 ]

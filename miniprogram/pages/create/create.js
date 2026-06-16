@@ -1,4 +1,10 @@
-const { defaultPalette } = require('../../data/palettes')
+const {
+  defaultPalette,
+  listPalettes,
+  getPaletteById,
+  getRecommendedColorLimits,
+  buildEffectivePalette
+} = require('../../data/palettes')
 const { uploadImage } = require('../../services/uploadImage')
 const { assertSafeImage, isContentSafetyRejected } = require('../../services/contentSafety')
 const { generatePatternFromImage } = require('../../services/localPatternGenerator')
@@ -7,6 +13,19 @@ const { saveCloudGenerationTask } = require('../../services/cloudTaskStore')
 const { assertUserCanGenerate, recordGenerationUsage } = require('../../services/userAccount')
 const { getActiveAnnouncement, markAnnouncementRead } = require('../../services/announcement')
 const { trackError, trackEvent } = require('../../services/experience')
+const {
+  getAvailableColorCodes,
+  toggleAvailableColor
+} = require('../../services/userAvailableColors')
+
+const CONTENT_PRESET_OPTIONS = [
+  { label: '普通', value: 'normal', desc: '保持当前默认策略，适合多数图片。' },
+  { label: '人像', value: 'portrait', desc: '优先保留肤色、头发和阴影。' },
+  { label: '宠物 / 动物', value: 'pet', desc: '保留毛发层次和主体轮廓。' },
+  { label: '动漫 / 卡通', value: 'anime', desc: '偏向边界清楚和纯色块。' },
+  { label: '像素图', value: 'pixel', desc: '减少平滑，尽量按格采样。' },
+  { label: '风景 / 植物', value: 'landscape', desc: '保留绿色和层次变化。' }
+]
 
 Page({
   data: {
@@ -41,7 +60,17 @@ Page({
     samplingCanvasVisible: false,
     announcementVisible: false,
     activeAnnouncement: null,
+    paletteOptions: [],
+    selectedPaletteId: defaultPalette.paletteId,
+    selectedBrandId: defaultPalette.brandId,
+    selectedBrandName: defaultPalette.brandName,
     paletteLabel: `${defaultPalette.displayName} · 24 色`,
+    selectedPaletteSetTitle: `${defaultPalette.brandName} 24色基础套装`,
+    paletteSetOptions: [],
+    showPaletteColorPreview: false,
+    paletteColorPreviewTitle: '',
+    paletteColorPreviewCount: 0,
+    paletteColorPreviewColors: [],
     selectedSize: '50×50',
     selectedSizeGroup: 'standard',
     customSize: 100,
@@ -50,8 +79,23 @@ Page({
     selectedColorLimitLabel: '24 色',
     selectedOutline: 'light',
     selectedOutlineLabel: '轻微',
+    useInventoryOnly: false,
+    availableColorCodes: [],
+    availableColorCount: 0,
+    excludedColorCodes: [],
+    excludedColorCount: 0,
+    inventorySearchKeyword: '',
+    inventoryColorList: [],
+    dithering: false,
+    ditheringLabel: '未开启',
+    contentPreset: 'normal',
+    contentPresetLabel: '普通',
+    contentPresetOptions: CONTENT_PRESET_OPTIONS,
+    qualityWarnings: [],
+    qualityWarningText: '',
     showSizeSheet: false,
     showPaletteSheet: false,
+    showPresetSheet: false,
     showOutlineSheet: false,
     colorLimitOptions: [
       {
@@ -122,6 +166,7 @@ Page({
     ]
   },
   onShow() {
+    this.refreshPaletteOptions()
     this.checkAnnouncement()
   },
   async checkAnnouncement() {
@@ -164,6 +209,12 @@ Page({
         const imageWidth = imageInfo.width || file.width || 0
         const imageHeight = imageInfo.height || file.height || 0
         const inputImageMeta = this.buildInputImageMeta(file, imageInfo)
+        const qualityWarnings = this.buildQualityWarnings({
+          width: imageWidth,
+          height: imageHeight,
+          size: file.size || 0,
+          possibleTransparent: inputImageMeta.possibleTransparent
+        })
         if (inputImageMeta.possibleTransparent) {
           wx.showModal({
             title: '检测到透明素材',
@@ -177,7 +228,8 @@ Page({
             width: imageWidth,
             height: imageHeight,
             infoSource: imageInfo.source,
-            possibleTransparent: inputImageMeta.possibleTransparent
+            possibleTransparent: inputImageMeta.possibleTransparent,
+            qualityWarnings
           }
         })
         this.setData({
@@ -192,8 +244,13 @@ Page({
           editorY: 0,
           editorScale: 1,
           inputImageMeta,
+          qualityWarnings,
+          qualityWarningText: this.buildQualityWarningText(qualityWarnings),
           imageMetaText: this.buildImageMetaText(sizeMB, inputImageMeta)
         })
+        if (qualityWarnings.length) {
+          wx.showToast({ title: qualityWarnings[0].message, icon: 'none' })
+        }
       }
     })
   },
@@ -239,6 +296,34 @@ Page({
     }
     return `已选择 · ${sizeText}`
   },
+  buildQualityWarnings(meta) {
+    const width = Number(meta && meta.width) || 0
+    const height = Number(meta && meta.height) || 0
+    const size = Number(meta && meta.size) || 0
+    const warnings = []
+    const shortest = Math.min(width, height)
+    const longest = Math.max(width, height)
+    const ratio = shortest ? longest / shortest : 1
+
+    if (shortest && shortest < 480) {
+      warnings.push({ type: 'small_image', level: 'warning', message: '图片尺寸偏小，建议换更清晰的原图。' })
+    }
+    if (ratio >= 2.6) {
+      warnings.push({ type: 'extreme_ratio', level: 'warning', message: '图片比例较长，建议先裁剪主体区域。' })
+    }
+    if (size && width && height && size / (width * height) < 0.08 && !meta.possibleTransparent) {
+      warnings.push({ type: 'low_file_density', level: 'info', message: '图片可能压缩较重，细节会变少。' })
+    }
+    if (width && height && width * height < 360000) {
+      warnings.push({ type: 'low_pixels', level: 'info', message: '像素量偏低，大尺寸图纸可能不够细。' })
+    }
+
+    return warnings
+  },
+  buildQualityWarningText(warnings) {
+    if (!warnings || !warnings.length) return ''
+    return warnings.map((item) => item.message).join(' ')
+  },
   clearImage() {
     this.setData({
       imageSelected: false,
@@ -260,7 +345,9 @@ Page({
       baseImageWidth: 300,
       baseImageHeight: 300,
       touchMode: '',
-      imageMetaText: ''
+      imageMetaText: '',
+      qualityWarnings: [],
+      qualityWarningText: ''
     })
   },
   openImageEditor() {
@@ -295,6 +382,8 @@ Page({
       showImageEditor: false,
       imageWidth: 800,
       imageHeight: 800,
+      qualityWarnings: this.data.qualityWarnings,
+      qualityWarningText: this.buildQualityWarningText(this.data.qualityWarnings),
       imageMetaText: this.data.inputImageMeta && this.data.inputImageMeta.possibleTransparent ? '已确认取景 · 保留透明' : '已确认取景'
     })
     trackEvent('image_edit_confirmed', {
@@ -399,10 +488,21 @@ Page({
     this.setData({ showSizeSheet: false })
   },
   openPaletteSheet() {
+    this.refreshPaletteOptions()
+    this.refreshPaletteSheetData()
     this.setData({ showPaletteSheet: true })
   },
   closePaletteSheet() {
-    this.setData({ showPaletteSheet: false })
+    this.setData({
+      showPaletteSheet: false,
+      showPaletteColorPreview: false
+    })
+  },
+  openPresetSheet() {
+    this.setData({ showPresetSheet: true })
+  },
+  closePresetSheet() {
+    this.setData({ showPresetSheet: false })
   },
   openOutlineSheet() {
     this.setData({ showOutlineSheet: true })
@@ -448,8 +548,7 @@ Page({
       this.setData({
         selectedColorLimit: colorLimit,
         selectedColorLimitLabel: label,
-        paletteLabel: `${defaultPalette.displayName} · ${label}`,
-        showPaletteSheet: false
+        paletteLabel: this.buildPaletteLabel(this.data.selectedPaletteId, label)
       })
       if (colorLimit >= 36) {
         wx.showToast({ title: '颜色更多，细节更好，材料复杂度更高', icon: 'none' })
@@ -457,14 +556,208 @@ Page({
       return
     }
 
-    if (type === 'photoMode') {
-      const isPhotoMode = value === 'photo'
-      const option = this.data.photoModeOptions.find((item) => item.value === value)
+    if (type === 'contentPreset' || type === 'photoMode') {
+      const preset = type === 'photoMode' && value === 'photo' ? 'portrait' : value
+      const option = this.data.contentPresetOptions.find((item) => item.value === preset)
       this.setData({
-        photoMode: isPhotoMode,
-        photoModeLabel: option ? option.label : '普通图片'
+        contentPreset: preset,
+        contentPresetLabel: option ? option.label : '普通',
+        photoMode: preset === 'portrait',
+        photoModeLabel: preset === 'portrait' ? '人像/照片' : '普通图片',
+        showPresetSheet: false
       })
     }
+  },
+  selectPalette(e) {
+    const dataset = (e.currentTarget && e.currentTarget.dataset) || (e.target && e.target.dataset) || {}
+    const paletteId = dataset.id || dataset.paletteId || dataset.value
+    if (!paletteId) {
+      wx.showToast({ title: '品牌读取失败', icon: 'none' })
+      return
+    }
+    const palette = getPaletteById(paletteId)
+    const selectedColorLimit = palette.colorCount
+    const selectedColorLimitLabel = `${selectedColorLimit} 色`
+    const colorLimitOptions = this.buildColorLimitOptions(paletteId)
+    const availableColorCodes = getAvailableColorCodes(palette.brandId)
+    const excludedColorCodes = this.getExcludedColorCodes(palette.brandId)
+    this.setData({
+      selectedPaletteId: palette.paletteId,
+      selectedBrandId: palette.brandId,
+      selectedBrandName: palette.brandName,
+      selectedColorLimit,
+      selectedColorLimitLabel,
+      colorLimitOptions,
+      paletteLabel: this.buildPaletteLabel(palette.paletteId, selectedColorLimitLabel),
+      selectedPaletteSetTitle: `${palette.brandName} 全色`,
+      availableColorCodes,
+      availableColorCount: availableColorCodes.length,
+      excludedColorCodes,
+      excludedColorCount: excludedColorCodes.length
+    }, () => {
+      this.refreshPaletteOptions()
+      this.refreshPaletteSheetData()
+    })
+  },
+  toggleDithering(e) {
+    const enabled = e.detail ? e.detail.value === true : !this.data.dithering
+    this.setData({
+      dithering: enabled,
+      ditheringLabel: enabled ? '已开启' : '未开启'
+    })
+  },
+  toggleInventoryOnly(e) {
+    const enabled = e.detail ? e.detail.value === true : !this.data.useInventoryOnly
+    this.setData({ useInventoryOnly: enabled })
+    if (enabled && this.data.availableColorCount < 6) {
+      wx.showToast({ title: '可用色过少，效果可能下降', icon: 'none' })
+    }
+  },
+  selectPaletteSet(e) {
+    const paletteId = e.currentTarget.dataset.paletteId || this.data.selectedPaletteId
+    const colorLimit = Number(e.currentTarget.dataset.colorLimit) || getPaletteById(paletteId).colorCount
+    const title = e.currentTarget.dataset.title || `${getPaletteById(paletteId).brandName} ${colorLimit} 色`
+    const selectedColorLimitLabel = `${colorLimit} 色`
+    this.setData({
+      selectedColorLimit: colorLimit,
+      selectedColorLimitLabel,
+      selectedPaletteSetTitle: title,
+      paletteLabel: this.buildPaletteLabel(paletteId, selectedColorLimitLabel)
+    }, () => this.refreshPaletteSheetData())
+  },
+  confirmPaletteSelection() {
+    this.closePaletteSheet()
+  },
+  openPaletteColorPreview(e) {
+    const paletteId = e.currentTarget.dataset.paletteId || this.data.selectedPaletteId
+    const colorLimit = Number(e.currentTarget.dataset.colorLimit) || getPaletteById(paletteId).colorCount
+    const title = e.currentTarget.dataset.title || this.data.selectedPaletteSetTitle
+    const colors = getPaletteById(paletteId).colors.slice(0, colorLimit)
+    this.setData({
+      showPaletteColorPreview: true,
+      paletteColorPreviewTitle: title,
+      paletteColorPreviewCount: colors.length,
+      paletteColorPreviewColors: colors.map((color) => ({
+        code: color.code,
+        hex: color.hex,
+        textColor: this.getReadableTextColor(color.hex)
+      }))
+    })
+  },
+  closePaletteColorPreview() {
+    this.setData({ showPaletteColorPreview: false })
+  },
+  onInventorySearchInput(e) {
+    this.setData({
+      inventorySearchKeyword: e.detail.value || ''
+    }, () => this.refreshPaletteSheetData())
+  },
+  toggleInventoryColor(e) {
+    const code = e.currentTarget.dataset.code
+    toggleAvailableColor(this.data.selectedBrandId, code)
+    this.setData({
+      availableColorCodes: getAvailableColorCodes(this.data.selectedBrandId)
+    }, () => this.refreshPaletteSheetData())
+  },
+  toggleExcludedColor(e) {
+    const code = e.currentTarget.dataset.code
+    const brandId = this.data.selectedBrandId
+    const current = this.getExcludedColorCodes(brandId)
+    const next = current.includes(code) ? current.filter((item) => item !== code) : current.concat(code)
+    this.saveExcludedColorCodes(brandId, next)
+    this.setData({
+      excludedColorCodes: next,
+      excludedColorCount: next.length
+    }, () => this.refreshPaletteSheetData())
+  },
+  clearExcludedColors() {
+    this.saveExcludedColorCodes(this.data.selectedBrandId, [])
+    this.setData({
+      excludedColorCodes: [],
+      excludedColorCount: 0
+    }, () => this.refreshPaletteSheetData())
+  },
+  buildPaletteLabel(paletteId, colorLimitLabel) {
+    const palette = getPaletteById(paletteId)
+    return `${palette.displayName} · ${colorLimitLabel || this.data.selectedColorLimitLabel}`
+  },
+  refreshPaletteSheetData() {
+    const palette = getPaletteById(this.data.selectedPaletteId)
+    const paletteSetOptions = this.buildPaletteSetOptions(palette)
+    this.setData({
+      paletteSetOptions,
+      availableColorCount: this.data.availableColorCodes.length,
+      excludedColorCount: this.data.excludedColorCodes.length
+    })
+  },
+  refreshPaletteOptions() {
+    this.setData({
+      paletteOptions: listPalettes().map((palette) => ({
+        id: palette.paletteId,
+        name: palette.displayName,
+        count: palette.colorCount,
+        active: palette.paletteId === this.data.selectedPaletteId
+      }))
+    })
+  },
+  buildColorLimitOptions(paletteId) {
+    return this.buildPaletteSetOptions(getPaletteById(paletteId))
+      .filter((item) => item.colorLimit < item.totalCount)
+      .map((item) => ({
+        label: `${item.colorLimit} 色`,
+        value: item.colorLimit,
+        desc: item.colorLimit <= 24 ? '材料更少，适合简单图案。' : (item.colorLimit <= 48 ? '细节和制作难度平衡。' : '细节更丰富，材料复杂度更高。')
+      }))
+  },
+  buildPaletteSetOptions(palette) {
+    const brandName = palette.brandName || palette.displayName
+    const colors = palette.colors || []
+    const totalCount = colors.length
+    const candidates = [
+      { colorLimit: totalCount, title: `${brandName} 全色`, tag: '默认' },
+      { colorLimit: 24, title: `${brandName} 24色基础套装`, tag: '' },
+      { colorLimit: 48, title: `${brandName} 48色入门套装`, tag: '' },
+      { colorLimit: 72, title: `${brandName} 72色升级套装`, tag: '' }
+    ].filter((item, index, list) => item.colorLimit <= totalCount && list.findIndex((candidate) => candidate.colorLimit === item.colorLimit) === index)
+
+    return candidates.map((item) => ({
+      ...item,
+      key: `${palette.paletteId}_${item.colorLimit}`,
+      paletteId: palette.paletteId,
+      totalCount,
+      selected: this.data.selectedPaletteId === palette.paletteId && Number(this.data.selectedColorLimit) === Number(item.colorLimit),
+      swatches: this.buildPaletteSetSwatches(colors, item.colorLimit)
+    }))
+  },
+  buildPaletteSetSwatches(colors, colorLimit) {
+    const target = colors.slice(0, colorLimit)
+    const max = Math.min(48, target.length)
+    const step = Math.max(1, Math.floor(target.length / max))
+    const swatches = []
+    for (let index = 0; index < target.length && swatches.length < max; index += step) {
+      swatches.push(target[index].hex)
+    }
+    return swatches
+  },
+  getReadableTextColor(hex) {
+    const color = String(hex || '#FFFFFF').replace('#', '')
+    const rValue = parseInt(color.slice(0, 2), 16)
+    const gValue = parseInt(color.slice(2, 4), 16)
+    const bValue = parseInt(color.slice(4, 6), 16)
+    const r = Number.isNaN(rValue) ? 255 : rValue
+    const g = Number.isNaN(gValue) ? 255 : gValue
+    const b = Number.isNaN(bValue) ? 255 : bValue
+    const brightness = (r * 299 + g * 587 + b * 114) / 1000
+    return brightness > 150 ? '#1F2328' : '#FFFFFF'
+  },
+  getExcludedColorCodes(brandId) {
+    const all = wx.getStorageSync('excluded_color_codes_by_brand') || {}
+    return all[brandId] || []
+  },
+  saveExcludedColorCodes(brandId, codes) {
+    const all = wx.getStorageSync('excluded_color_codes_by_brand') || {}
+    all[brandId] = (codes || []).filter(Boolean)
+    wx.setStorageSync('excluded_color_codes_by_brand', all)
   },
   updateCustomSize(e) {
     const value = Number(e.detail.value)
@@ -545,16 +838,33 @@ Page({
         imageId: uploadResult.imageId,
         imageUrl: uploadResult.url,
         uploadMode: uploadResult.mode,
-        palette: this.data.paletteLabel,
-        paletteId: defaultPalette.id,
+        palette: this.buildPaletteLabel(this.data.selectedPaletteId, this.data.selectedColorLimitLabel),
+        paletteId: this.data.selectedPaletteId,
+        brandId: this.data.selectedBrandId,
+        brandName: this.data.selectedBrandName,
         size: this.data.selectedSize,
         colorLimit: this.data.selectedColorLimit,
         colorLimitLabel: this.data.selectedColorLimitLabel,
         photoMode: this.data.photoMode,
         photoModeLabel: this.data.photoModeLabel,
+        contentPreset: this.data.contentPreset,
+        contentPresetLabel: this.data.contentPresetLabel,
+        dithering: this.data.dithering,
+        ditheringLabel: this.data.ditheringLabel,
+        useInventoryOnly: this.data.useInventoryOnly,
+        availableColorCodes: this.data.availableColorCodes,
+        excludedColorCodes: this.data.excludedColorCodes,
+        qualityWarnings: this.data.qualityWarnings,
         outline: this.data.selectedOutline,
         editState: this.data.confirmedEditState,
         inputImageMeta: this.data.inputImageMeta
+      }
+      const effectivePalette = buildEffectivePalette(draft)
+      if (!effectivePalette.effectiveColorCount) {
+        throw new Error('可用色号为空，请关闭库存筛选或清空排除色后再生成')
+      }
+      if (this.data.useInventoryOnly && effectivePalette.effectiveColorCount < 6) {
+        wx.showToast({ title: '可用色过少，效果可能下降', icon: 'none' })
       }
       const app = getApp()
       app.globalData.currentDraft = draft
@@ -572,7 +882,10 @@ Page({
         taskId: task.taskId,
         detail: {
           size: task.patternSize,
-          colorCount: task.colorCount
+          colorCount: task.colorCount,
+          paletteId: task.paletteId,
+          dithering: task.dithering,
+          contentPreset: task.contentPreset
         }
       })
     } catch (error) {

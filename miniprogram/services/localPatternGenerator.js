@@ -1,7 +1,13 @@
 const {
   defaultPalette,
-  markColors
+  markColors,
+  buildEffectivePalette,
+  getPaletteById
 } = require('../data/palettes')
+const {
+  analyzeImageQualityFromPixels,
+  mergeQualityWarnings
+} = require('./imageQuality')
 
 function generatePatternFromImage(page, options) {
   const size = parseSize(options.size)
@@ -151,28 +157,36 @@ function wrapError(stage, error) {
 
 function buildPatternTask(options, size, pixels) {
   const colorLimit = Number(options.colorLimit) || 24
-  const photoMode = options.photoMode === true || options.photoMode === 'photo'
+  const contentPreset = options.contentPreset || (options.photoMode === true || options.photoMode === 'photo' ? 'portrait' : 'normal')
+  const photoMode = contentPreset === 'portrait' || options.photoMode === true || options.photoMode === 'photo'
+  const paletteInfo = buildEffectivePalette(options)
+  const sourcePalette = getPaletteById(paletteInfo.paletteId)
+  const sourceColors = paletteInfo.colors || []
+
+  if (!sourceColors.length) {
+    throw new Error('可用色号为空，请关闭库存筛选或清空排除色后再生成')
+  }
+
   const initialGrid = pixels.map((pixel) => {
     if (!pixel) return { code: '', color: 'transparent', empty: true }
-    const color = findNearestColor(pixel, markColors)
+    const color = findNearestColor(pixel, sourceColors)
     return {
       code: color.code,
       color: color.hex
     }
   })
-  const selectedColors = pickDominantColors(initialGrid, colorLimit, pixels, photoMode)
-  const targetColors = selectedColors.length ? selectedColors : markColors.slice(0, Math.max(1, colorLimit))
-  const grid = pixels.map((pixel) => {
-    if (!pixel) return { code: '', color: 'transparent', empty: true }
-    const color = findNearestColor(pixel, targetColors)
-    return {
-      code: color.code,
-      color: color.hex
-    }
-  })
+  const selectedColors = pickDominantColors(initialGrid, colorLimit, pixels, contentPreset, sourceColors)
+  const targetColors = selectedColors.length ? selectedColors : sourceColors.slice(0, Math.max(1, colorLimit))
+  const grid = options.dithering === true
+    ? mapPixelsToGridWithDithering(pixels, size, targetColors)
+    : mapPixelsToGrid(pixels, targetColors)
   const outlinedGrid = applyOutlineToGrid(grid, size, options.outline, targetColors)
-  const materialPalette = mergePalettes(targetColors, markColors)
+  const materialPalette = mergePalettes(targetColors, sourceColors)
   const materials = buildMaterialStats(outlinedGrid, materialPalette)
+  const qualityWarnings = mergeQualityWarnings(
+    options.qualityWarnings || [],
+    analyzeImageQualityFromPixels(pixels, size)
+  )
 
   return {
     taskId: `local_real_${Date.now()}`,
@@ -190,8 +204,13 @@ function buildPatternTask(options, size, pixels) {
       showCodes: true,
       showRuler: true
     },
-    palette: options.palette || defaultPalette.displayName,
-    paletteId: options.paletteId || defaultPalette.id,
+    palette: paletteInfo.displayName || options.palette || defaultPalette.displayName,
+    paletteId: paletteInfo.paletteId || options.paletteId || defaultPalette.id,
+    brandId: paletteInfo.brandId || paletteInfo.paletteId || defaultPalette.brandId,
+    brandName: paletteInfo.brandName || paletteInfo.displayName || defaultPalette.brandName,
+    useInventoryOnly: paletteInfo.useInventoryOnly === true,
+    availableColorCodes: paletteInfo.availableColorCodes || [],
+    excludedColorCodes: paletteInfo.excludedColorCodes || [],
     patternSize: `${size.width}×${size.height}`,
     beadCount: size.width * size.height,
     colorCount: materials.length,
@@ -199,13 +218,83 @@ function buildPatternTask(options, size, pixels) {
     colorLimitLabel: options.colorLimitLabel || `${colorLimit} 色`,
     photoMode,
     photoModeLabel: options.photoModeLabel || (photoMode ? '人像/照片' : '普通图片'),
+    contentPreset,
+    contentPresetLabel: options.contentPresetLabel || getContentPresetLabel(contentPreset),
+    dithering: options.dithering === true,
+    ditheringLabel: options.dithering === true ? '已开启' : '未开启',
     outline: options.outline || 'light',
     inputImageMeta: options.inputImageMeta || null,
+    qualityWarnings,
+    paletteSource: sourcePalette ? sourcePalette.source : '',
     gridSize: size.width,
     grid: outlinedGrid,
     materials,
     createdAt: Date.now()
   }
+}
+
+function mapPixelsToGrid(pixels, targetColors) {
+  return pixels.map((pixel) => {
+    if (!pixel) return { code: '', color: 'transparent', empty: true }
+    const color = findNearestColor(pixel, targetColors)
+    return {
+      code: color.code,
+      color: color.hex
+    }
+  })
+}
+
+function mapPixelsToGridWithDithering(pixels, size, targetColors) {
+  const width = Number(size && size.width) || 0
+  const height = Number(size && size.height) || 0
+  const working = pixels.map((pixel) => pixel ? pixel.slice() : null)
+  const grid = []
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const index = y * width + x
+      const pixel = working[index]
+      if (!pixel) {
+        grid[index] = { code: '', color: 'transparent', empty: true }
+        continue
+      }
+
+      const color = findNearestColor(clampRgb(pixel), targetColors)
+      grid[index] = {
+        code: color.code,
+        color: color.hex
+      }
+      const error = [
+        pixel[0] - color.rgb[0],
+        pixel[1] - color.rgb[1],
+        pixel[2] - color.rgb[2]
+      ]
+      diffuseError(working, width, height, x + 1, y, error, 7 / 16)
+      diffuseError(working, width, height, x - 1, y + 1, error, 3 / 16)
+      diffuseError(working, width, height, x, y + 1, error, 5 / 16)
+      diffuseError(working, width, height, x + 1, y + 1, error, 1 / 16)
+    }
+  }
+
+  return grid
+}
+
+function diffuseError(pixels, width, height, x, y, error, ratio) {
+  if (x < 0 || y < 0 || x >= width || y >= height) return
+  const index = y * width + x
+  const pixel = pixels[index]
+  if (!pixel) return
+  pixel[0] += error[0] * ratio
+  pixel[1] += error[1] * ratio
+  pixel[2] += error[2] * ratio
+}
+
+function clampRgb(rgb) {
+  return [
+    Math.max(0, Math.min(255, Math.round(rgb[0]))),
+    Math.max(0, Math.min(255, Math.round(rgb[1]))),
+    Math.max(0, Math.min(255, Math.round(rgb[2])))
+  ]
 }
 
 function applyOutlineToGrid(grid, size, outline, selectedPalette) {
@@ -251,7 +340,7 @@ function isBoundaryCell(grid, width, height, index) {
 }
 
 function findDarkerOutlineColor(code, palette, strength) {
-  const current = markColors.find((color) => color.code === code)
+  const current = (palette || []).find((color) => color.code === code) || markColors.find((color) => color.code === code)
   if (!current || !current.lab) return null
 
   const targetLightness = current.lab[0] - strength
@@ -286,11 +375,11 @@ function mergePalettes(primary, fallback) {
     })
 }
 
-function pickDominantColors(grid, limit, pixels, photoMode) {
+function pickDominantColors(grid, limit, pixels, contentPreset, palette) {
   const countMap = {}
   grid.forEach((cell, index) => {
     if (!cell || !cell.code) return
-    const weight = photoMode ? getPhotoModeWeight(pixels[index]) : 1
+    const weight = getContentPresetWeight(pixels[index], contentPreset)
     countMap[cell.code] = (countMap[cell.code] || 0) + weight
   })
 
@@ -299,25 +388,43 @@ function pickDominantColors(grid, limit, pixels, photoMode) {
     .slice(0, limit)
 
   return dominantCodes
-    .map((code) => markColors.find((color) => color.code === code))
+    .map((code) => (palette || markColors).find((color) => color.code === code))
     .filter(Boolean)
 }
 
-function getPhotoModeWeight(rgb) {
+function getContentPresetWeight(rgb, contentPreset) {
   const hsl = rgbToHsl(rgb)
   let weight = 1
 
-  if (isSkinToneHsl(hsl)) {
+  if (contentPreset === 'portrait' && isSkinToneHsl(hsl)) {
     weight += 1.4
   }
-  if (isHairOrShadowHsl(hsl)) {
+  if ((contentPreset === 'portrait' || contentPreset === 'pet') && isHairOrShadowHsl(hsl)) {
     weight += 0.8
   }
-  if (hsl.l > 0.28 && hsl.l < 0.72 && hsl.s > 0.08) {
+  if (contentPreset === 'anime' && hsl.s > 0.42) {
+    weight += 0.8
+  }
+  if (contentPreset === 'landscape' && hsl.h >= 70 && hsl.h <= 180 && hsl.s > 0.12) {
+    weight += 0.65
+  }
+  if (contentPreset !== 'pixel' && hsl.l > 0.28 && hsl.l < 0.72 && hsl.s > 0.08) {
     weight += 0.25
   }
 
   return weight
+}
+
+function getContentPresetLabel(contentPreset) {
+  const labels = {
+    normal: '普通',
+    portrait: '人像',
+    pet: '宠物 / 动物',
+    anime: '动漫 / 卡通',
+    pixel: '像素图',
+    landscape: '风景 / 植物'
+  }
+  return labels[contentPreset] || labels.normal
 }
 
 function isSkinToneHsl(hsl) {
@@ -463,5 +570,7 @@ function deltaE(labA, labB) {
 module.exports = {
   generatePatternFromImage,
   calculateAspectFitRect,
-  applyOutlineToGrid
+  applyOutlineToGrid,
+  buildPatternTask,
+  mapPixelsToGridWithDithering
 }
