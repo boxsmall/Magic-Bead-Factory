@@ -1,0 +1,115 @@
+.page-head {
+  padding: 24rpx 0 10rpx;
+}
+
+.page-title {
+  color: #2E3138;
+  font-size: 44rpx;
+  font-weight: 900;
+}
+
+.page-desc {
+  margin-top: 10rpx;
+  color: #6F7482;
+  font-size: 26rpx;
+  line-height: 1.55;
+}
+
+.category-scroll {
+  margin-top: 18rpx;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.category-row {
+  display: inline-flex;
+  gap: 12rpx;
+  padding-bottom: 4rpx;
+}
+
+.category-chip {
+  height: 62rpx;
+  padding: 0 22rpx;
+  border-radius: 20rpx;
+  background: #FFFDF7;
+  border: 2rpx solid #EDE3A8;
+  color: #6F7482;
+  font-size: 24rpx;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.category-chip.active {
+  background: #F8D84A;
+  border-color: #F8D84A;
+  color: #2F2A12;
+}
+
+.template-grid {
+  margin-top: 22rpx;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
+}
+
+.template-card {
+  min-width: 0;
+  background: #FFFFFF;
+  border: 2rpx solid #EDE8D8;
+  border-radius: 28rpx;
+  padding: 18rpx;
+  box-shadow: 0 12rpx 30rpx rgba(95,82,44,.08);
+  box-sizing: border-box;
+}
+
+.template-preview {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  gap: 1px;
+  padding: 10rpx;
+  border-radius: 22rpx;
+  background:
+    linear-gradient(45deg, #F2F2F2 25%, transparent 25%),
+    linear-gradient(-45deg, #F2F2F2 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #F2F2F2 75%),
+    linear-gradient(-45deg, transparent 75%, #F2F2F2 75%);
+  background-color: #FFFFFF;
+  background-size: 24rpx 24rpx;
+  background-position: 0 0, 0 12rpx, 12rpx -12rpx, -12rpx 0;
+  box-sizing: border-box;
+}
+
+.template-cell {
+  min-width: 0;
+  min-height: 0;
+}
+
+.template-title {
+  margin-top: 14rpx;
+  color: #2E3138;
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.template-meta {
+  margin-top: 6rpx;
+  color: #6F7482;
+  font-size: 22rpx;
+}
+
+.template-action {
+  margin-top: 12rpx;
+  height: 58rpx;
+  border-radius: 18rpx;
+  background: #F8D84A;
+  color: #2F2A12;
+  font-size: 24rpx;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

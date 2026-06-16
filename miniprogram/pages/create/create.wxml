@@ -170,6 +170,7 @@
     image-path="{{editorSourceImagePath}}"
     image-width="{{imageWidth}}"
     image-height="{{imageHeight}}"
+    preserve-transparent="{{inputImageMeta && inputImageMeta.possibleTransparent}}"
     bind:confirm="onImageEditConfirm"
     bind:cancel="closeImageEditor"
     bind:rechoose="rechooseFromEditor"

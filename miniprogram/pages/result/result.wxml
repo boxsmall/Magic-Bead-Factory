@@ -4,8 +4,8 @@
       <view class="status-copy">
         <view class="status-title">生成成功</view>
         <view class="status-desc">{{statusText}}</view>
+        <view wx:if="{{editDirty}}" class="dirty-badge">已修改，保存和导出将使用当前图纸</view>
       </view>
-      <button class="export-main-button" hover-class="none" bindtap="exportPNG">{{pngExported ? '已导出' : '导出'}}</button>
     </view>
   </view>
 
@@ -26,9 +26,16 @@
       <view wx:else class="empty-preview">预览生成中</view>
     </view>
 
-    <view wx:else class="pattern-preview">
-      <image wx:if="{{patternPreviewTempPath}}" class="preview-image" src="{{patternPreviewTempPath}}" mode="aspectFit"></image>
-      <view wx:else class="empty-preview">图纸生成中</view>
+    <view wx:else>
+      <view class="pattern-preview">
+        <image wx:if="{{patternPreviewTempPath}}" class="preview-image" src="{{patternPreviewTempPath}}" mode="aspectFit"></image>
+        <view wx:else class="empty-preview">图纸生成中</view>
+      </view>
+    </view>
+
+    <view class="preview-main-actions">
+      <button class="edit-under-preview" hover-class="none" bindtap="toggleEditMode">编辑图纸</button>
+      <button class="export-under-preview" hover-class="none" bindtap="exportPNG">{{pngExported ? '已导出' : '导出 PNG'}}</button>
     </view>
 
     <view class="preview-actions">

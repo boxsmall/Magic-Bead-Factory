@@ -4,11 +4,8 @@
 }
 
 .result-head-inner {
-  min-height: 96rpx;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18rpx;
+  min-height: 90rpx;
+  display: block;
 }
 
 .status-copy {
@@ -17,18 +14,32 @@
 }
 
 .status-title {
-  font-size: 38rpx;
+  font-size: 42rpx;
   font-weight: 900;
+  line-height: 1.15;
 }
 
 .status-desc {
-  margin-top: 8rpx;
+  margin-top: 10rpx;
   color: #6F7482;
   font-size: 24rpx;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.45;
+}
+
+.dirty-badge {
+  margin-top: 10rpx;
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 44rpx;
+  padding: 0 16rpx;
+  border-radius: 999rpx;
+  background: #FFF1A3;
+  color: #6F5A00;
+  font-size: 22rpx;
+  font-weight: 900;
+  align-items: center;
+  box-sizing: border-box;
 }
 
 .export-main-button {
@@ -87,13 +98,46 @@
   margin-top: 24rpx;
   height: 560rpx;
   background: #181A1F;
-  border-radius: 24rpx;
-  padding: 10rpx;
+  border-radius: 28rpx;
+  padding: 14rpx;
   overflow: hidden;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.preview-main-actions {
+  margin-top: 20rpx;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18rpx;
+}
+
+.edit-under-preview,
+.export-under-preview {
+  min-width: 0;
+  height: 84rpx;
+  border-radius: 24rpx;
+  font-size: 30rpx;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12rpx;
+  box-sizing: border-box;
+}
+
+.edit-under-preview {
+  background: #FFFDF7;
+  color: #6F5A00;
+  border: 2rpx solid #EDE3A8;
+}
+
+.export-under-preview {
+  background: #F8D84A;
+  color: #2F2A12;
+  box-shadow: 0 10rpx 22rpx rgba(248,216,74,.24);
 }
 
 .image-preview {
@@ -334,6 +378,157 @@
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.edit-panel {
+  margin-top: 18rpx;
+}
+
+.edit-mode-head {
+  margin-bottom: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.edit-mode-title {
+  color: #2E3138;
+  font-size: 28rpx;
+  font-weight: 900;
+}
+
+.edit-mode-desc {
+  margin-top: 4rpx;
+  color: #6F7482;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+
+.edit-mode-badge {
+  flex: 0 0 auto;
+  height: 46rpx;
+  padding: 0 16rpx;
+  border-radius: 999rpx;
+  background: #FFF1A3;
+  color: #6F5A00;
+  font-size: 22rpx;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.edit-movable-area {
+  margin-top: 16rpx;
+  width: 100%;
+  height: 620rpx;
+  border-radius: 24rpx;
+  background: #181A1F;
+  overflow: hidden;
+}
+
+.edit-movable-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.edit-canvas {
+  display: block;
+  background: #FFFFFF;
+  border: 2rpx solid rgba(255,255,255,.28);
+  box-sizing: border-box;
+}
+
+.edit-toolbar {
+  margin-top: 16rpx;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10rpx;
+}
+
+.edit-toolbar.secondary {
+  grid-template-columns: 1fr 1fr 1.4fr 104rpx;
+  align-items: center;
+}
+
+.tool-chip {
+  min-width: 0;
+  height: 64rpx;
+  border-radius: 18rpx;
+  background: #F7F3E8;
+  color: #2E3138;
+  font-size: 24rpx;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tool-chip.active {
+  background: #2E3138;
+  color: #FFFFFF;
+}
+
+.tool-chip.disabled {
+  opacity: .42;
+}
+
+.current-color {
+  width: 104rpx;
+  height: 64rpx;
+  border-radius: 18rpx;
+  border: 2rpx solid #E0D8BE;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  font-weight: 900;
+  box-sizing: border-box;
+}
+
+.edit-palette-scroll {
+  margin-top: 16rpx;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.edit-palette-row {
+  display: inline-flex;
+  gap: 12rpx;
+  padding-bottom: 4rpx;
+}
+
+.edit-palette-item {
+  width: 86rpx;
+  padding: 8rpx 6rpx;
+  border-radius: 18rpx;
+  background: #F7F3E8;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  box-sizing: border-box;
+}
+
+.edit-palette-item.active {
+  background: #FFF1A3;
+  box-shadow: inset 0 0 0 3rpx #F8D84A;
+}
+
+.edit-palette-swatch {
+  width: 50rpx;
+  height: 50rpx;
+  border-radius: 14rpx;
+  border: 2rpx solid rgba(46, 49, 56, .18);
+  box-sizing: border-box;
+}
+
+.edit-palette-code {
+  color: #2E3138;
+  font-size: 19rpx;
+  font-weight: 900;
 }
 
 .metric-grid {

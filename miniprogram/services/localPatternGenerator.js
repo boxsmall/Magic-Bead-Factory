@@ -8,7 +8,7 @@ function generatePatternFromImage(page, options) {
   const canvasSelector = options.canvasSelector || '#patternSourceCanvas'
 
   return validateImagePath(options.imagePath)
-    .then((imageInfo) => readCanvas2DPixels(page, canvasSelector, options.imagePath, size, imageInfo))
+    .then((imageInfo) => readCanvas2DPixels(page, canvasSelector, options.imagePath, size, imageInfo, options.inputImageMeta && options.inputImageMeta.possibleTransparent))
     .then((pixels) => {
       if (!pixels.length) {
         throw new Error('empty pixel data')
@@ -33,13 +33,13 @@ function validateImagePath(imagePath) {
   })
 }
 
-function readCanvas2DPixels(page, canvasSelector, imagePath, size, imageInfo) {
-  return readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, 0)
+function readCanvas2DPixels(page, canvasSelector, imagePath, size, imageInfo, preserveTransparent) {
+  return readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, preserveTransparent, 0)
 }
 
-function readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, attempt) {
+function readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, preserveTransparent, attempt) {
   return getCanvas2DNode(page, canvasSelector)
-    .then((canvas) => drawImageToCanvas2D(canvas, imagePath, size, imageInfo))
+    .then((canvas) => drawImageToCanvas2D(canvas, imagePath, size, imageInfo, preserveTransparent))
     .then((imageData) => convertImageDataToPixels(imageData))
     .catch((error) => {
       if (attempt >= 3) {
@@ -47,7 +47,7 @@ function readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imag
       }
 
       return delay(120 + attempt * 120)
-        .then(() => readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, attempt + 1))
+        .then(() => readCanvas2DPixelsWithRetry(page, canvasSelector, imagePath, size, imageInfo, preserveTransparent, attempt + 1))
     })
 }
 
@@ -65,7 +65,7 @@ function getCanvas2DNode(page, canvasSelector) {
   })
 }
 
-function drawImageToCanvas2D(canvas, imagePath, size, imageInfo) {
+function drawImageToCanvas2D(canvas, imagePath, size, imageInfo, preserveTransparent) {
   return new Promise((resolve, reject) => {
     const ctx = canvas.getContext('2d')
     if (!ctx || !canvas.createImage) {
@@ -76,8 +76,10 @@ function drawImageToCanvas2D(canvas, imagePath, size, imageInfo) {
     canvas.width = size.width
     canvas.height = size.height
     ctx.clearRect(0, 0, size.width, size.height)
-    ctx.fillStyle = '#FFFFFF'
-    ctx.fillRect(0, 0, size.width, size.height)
+    if (!preserveTransparent) {
+      ctx.fillStyle = '#FFFFFF'
+      ctx.fillRect(0, 0, size.width, size.height)
+    }
 
     const image = canvas.createImage()
     image.onload = () => {
@@ -106,6 +108,10 @@ function convertImageDataToPixels(imageData) {
   const pixels = []
   for (let i = 0; i < data.length; i += 4) {
     const alpha = data[i + 3] / 255
+    if (alpha <= 0.08) {
+      pixels.push(null)
+      continue
+    }
     const r = Math.round(data[i] * alpha + 255 * (1 - alpha))
     const g = Math.round(data[i + 1] * alpha + 255 * (1 - alpha))
     const b = Math.round(data[i + 2] * alpha + 255 * (1 - alpha))
@@ -147,6 +153,7 @@ function buildPatternTask(options, size, pixels) {
   const colorLimit = Number(options.colorLimit) || 24
   const photoMode = options.photoMode === true || options.photoMode === 'photo'
   const initialGrid = pixels.map((pixel) => {
+    if (!pixel) return { code: '', color: 'transparent', empty: true }
     const color = findNearestColor(pixel, markColors)
     return {
       code: color.code,
@@ -154,15 +161,17 @@ function buildPatternTask(options, size, pixels) {
     }
   })
   const selectedColors = pickDominantColors(initialGrid, colorLimit, pixels, photoMode)
+  const targetColors = selectedColors.length ? selectedColors : markColors.slice(0, Math.max(1, colorLimit))
   const grid = pixels.map((pixel) => {
-    const color = findNearestColor(pixel, selectedColors)
+    if (!pixel) return { code: '', color: 'transparent', empty: true }
+    const color = findNearestColor(pixel, targetColors)
     return {
       code: color.code,
       color: color.hex
     }
   })
-  const outlinedGrid = applyOutlineToGrid(grid, size, options.outline, selectedColors)
-  const materialPalette = mergePalettes(selectedColors, markColors)
+  const outlinedGrid = applyOutlineToGrid(grid, size, options.outline, targetColors)
+  const materialPalette = mergePalettes(targetColors, markColors)
   const materials = buildMaterialStats(outlinedGrid, materialPalette)
 
   return {
@@ -172,6 +181,15 @@ function buildPatternTask(options, size, pixels) {
     imageId: options.imageId || '',
     imageUrl: options.imageUrl || options.imagePath,
     uploadMode: options.uploadMode || 'local',
+    sourceType: 'upload',
+    editable: true,
+    edited: false,
+    editVersion: 0,
+    previewOptions: {
+      showGrid: true,
+      showCodes: true,
+      showRuler: true
+    },
     palette: options.palette || defaultPalette.displayName,
     paletteId: options.paletteId || defaultPalette.id,
     patternSize: `${size.width}×${size.height}`,
@@ -182,6 +200,7 @@ function buildPatternTask(options, size, pixels) {
     photoMode,
     photoModeLabel: options.photoModeLabel || (photoMode ? '人像/照片' : '普通图片'),
     outline: options.outline || 'light',
+    inputImageMeta: options.inputImageMeta || null,
     gridSize: size.width,
     grid: outlinedGrid,
     materials,
@@ -199,6 +218,7 @@ function applyOutlineToGrid(grid, size, outline, selectedPalette) {
   if (!width || !height) return grid
 
   return grid.map((cell, index) => {
+    if (!cell || !cell.code) return cell
     if (!isBoundaryCell(grid, width, height, index)) return cell
 
     const outlineColor = findDarkerOutlineColor(cell.code, palette, strength) ||
@@ -216,6 +236,7 @@ function isBoundaryCell(grid, width, height, index) {
   const x = index % width
   const y = Math.floor(index / width)
   const code = grid[index] && grid[index].code
+  if (!code) return false
   const neighbors = [
     x > 0 ? index - 1 : -1,
     x < width - 1 ? index + 1 : -1,
@@ -268,6 +289,7 @@ function mergePalettes(primary, fallback) {
 function pickDominantColors(grid, limit, pixels, photoMode) {
   const countMap = {}
   grid.forEach((cell, index) => {
+    if (!cell || !cell.code) return
     const weight = photoMode ? getPhotoModeWeight(pixels[index]) : 1
     countMap[cell.code] = (countMap[cell.code] || 0) + weight
   })
@@ -362,6 +384,7 @@ function findNearestColor(rgb, palette) {
 function buildMaterialStats(grid, palette) {
   const countMap = {}
   grid.forEach((cell) => {
+    if (!cell || !cell.code) return
     countMap[cell.code] = (countMap[cell.code] || 0) + 1
   })
 

@@ -1,0 +1,72 @@
+<view class="editor-page" wx:if="{{taskReady}}">
+  <view class="editor-top">
+    <view class="top-button" bindtap="cancelEdit">返回</view>
+    <view class="top-main">
+      <view class="editor-title">编辑图纸</view>
+      <view class="editor-subtitle">{{patternSize}} · {{colorCount}} 色 · {{beadCount}} 颗</view>
+    </view>
+    <view class="top-spacer"></view>
+  </view>
+
+  <view class="canvas-wrap">
+    <view
+      class="canvas-area"
+      bindtouchstart="onCanvasTouchStart"
+      bindtouchmove="onCanvasTouchMove"
+      bindtouchend="onCanvasTouchEnd"
+      bindtouchcancel="onCanvasTouchEnd"
+    >
+      <canvas
+        canvas-id="editCanvas"
+        id="editCanvas"
+        class="edit-canvas"
+        style="width: {{canvasViewportWidth}}px; height: {{canvasViewportHeight}}px;"
+      ></canvas>
+    </view>
+  </view>
+
+  <view class="bottom-panel">
+    <view class="tool-grid">
+      <view class="tool-chip {{editTool === 'brush' ? 'active' : ''}}" hover-class="none" data-tool="brush" bindtap="selectEditTool">画笔</view>
+      <view class="tool-chip {{editTool === 'eraser' ? 'active' : ''}}" hover-class="none" data-tool="eraser" bindtap="selectEditTool">橡皮</view>
+      <view class="tool-chip {{editTool === 'picker' ? 'active' : ''}}" hover-class="none" data-tool="picker" bindtap="selectEditTool">取色</view>
+      <view class="tool-chip {{editTool === 'replace' ? 'active' : ''}}" hover-class="none" data-tool="replace" bindtap="selectEditTool">替色</view>
+    </view>
+    <view class="action-grid">
+      <view class="tool-chip {{undoStack.length ? '' : 'disabled'}}" hover-class="none" bindtap="undoEdit">撤销</view>
+      <view class="tool-chip {{redoStack.length ? '' : 'disabled'}}" hover-class="none" bindtap="redoEdit">重做</view>
+      <view class="tool-chip" hover-class="none" bindtap="resetView">复位</view>
+      <view class="save-inline {{editDirty ? 'dirty' : ''}}" hover-class="none" bindtap="finishEdit">{{editDirty ? '保存' : '完成'}}</view>
+    </view>
+    <view class="option-row">
+      <view class="option-chip {{previewShowGrid ? 'active' : ''}}" hover-class="none" data-key="previewShowGrid" bindtap="togglePreviewOption">网格</view>
+      <view class="option-chip {{previewShowCodes ? 'active' : ''}}" hover-class="none" data-key="previewShowCodes" bindtap="togglePreviewOption">色号</view>
+      <view class="option-chip {{previewShowRuler ? 'active' : ''}}" hover-class="none" data-key="previewShowRuler" bindtap="togglePreviewOption">标尺</view>
+    </view>
+    <view class="status-row">
+      <view class="current-color" style="background: {{currentColorHex}}; color: {{currentTextColor}};">{{currentColorCode}}</view>
+      <view class="mode-hint">{{modeHint}}</view>
+    </view>
+
+    <scroll-view class="palette-scroll" scroll-x enable-flex>
+      <view class="palette-row">
+        <view
+          wx:for="{{paletteColors}}"
+          wx:key="code"
+          class="palette-item {{currentColorCode === item.code ? 'active' : ''}}"
+          data-code="{{item.code}}"
+          bindtap="selectColor"
+        >
+          <view class="palette-swatch" style="background: {{item.hex}};"></view>
+          <view class="palette-code">{{item.code}}</view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</view>
+
+<view class="editor-page empty" wx:else>
+  <view class="empty-title">图纸不存在</view>
+  <view class="empty-desc">请返回结果页重新打开。</view>
+  <view class="save-button dirty" bindtap="cancelEdit">返回</view>
+</view>

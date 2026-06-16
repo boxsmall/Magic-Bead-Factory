@@ -3,6 +3,8 @@
     "pages/index/index",
     "pages/create/create",
     "pages/result/result",
+    "pages/pattern-editor/editor",
+    "pages/templates/templates",
     "pages/color/color",
     "pages/draw/draw",
     "pages/mine/mine"

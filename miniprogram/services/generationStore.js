@@ -62,17 +62,29 @@ function savePackedTask(task) {
 function packTask(task) {
   return {
     ...task,
-    gridCodes: task.grid.map((cell) => cell.code).join(','),
+    gridCodes: task.grid.map((cell) => (cell && cell.code ? cell.code : '')).join(','),
     grid: undefined
   }
 }
 
 function unpackTask(task) {
   const codeMap = buildColorCodeMap()
-  const gridCodes = String(task.gridCodes || '').split(',').filter(Boolean)
+  const gridSize = Number(task.gridSize) || 0
+  const expectedLength = gridSize > 0 ? gridSize * gridSize : 0
+  const gridCodes = String(task.gridCodes || '').split(',')
+  const normalizedCodes = expectedLength
+    ? gridCodes.concat(new Array(Math.max(0, expectedLength - gridCodes.length)).fill('')).slice(0, expectedLength)
+    : gridCodes
   return {
     ...task,
-    grid: gridCodes.map((code) => {
+    grid: normalizedCodes.map((code) => {
+      if (!code) {
+        return {
+          code: '',
+          color: 'transparent',
+          empty: true
+        }
+      }
       const color = codeMap[code]
       return {
         code,

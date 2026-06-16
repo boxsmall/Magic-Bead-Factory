@@ -37,6 +37,12 @@
       <view class="feature-desc">手动画格，生成可导出的图纸</view>
     </navigator>
 
+    <navigator url="/pages/templates/templates" class="feature-card">
+      <view class="feature-icon">📚</view>
+      <view class="feature-title">模板图</view>
+      <view class="feature-desc">从内置模板开始，打开后继续编辑</view>
+    </navigator>
+
     <navigator url="/pages/color/color" class="feature-card">
       <view class="feature-icon">🔍</view>
       <view class="feature-title">识别色号</view>

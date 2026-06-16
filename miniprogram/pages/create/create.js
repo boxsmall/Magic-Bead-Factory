@@ -20,6 +20,7 @@ Page({
     editorSourceImagePath: '',
     showImageEditor: false,
     confirmedEditState: null,
+    inputImageMeta: null,
     rotation: 0,
     editorX: 0,
     editorY: 0,
@@ -143,7 +144,7 @@ Page({
     wx.chooseMedia({
       count: 1,
       mediaType: ['image'],
-      sizeType: ['compressed'],
+      sizeType: ['original', 'compressed'],
       sourceType: ['album', 'camera'],
       success: async (res) => {
         const file = res.tempFiles && res.tempFiles[0]
@@ -162,12 +163,21 @@ Page({
         const imageInfo = await this.getLocalImageInfo(file.tempFilePath)
         const imageWidth = imageInfo.width || file.width || 0
         const imageHeight = imageInfo.height || file.height || 0
+        const inputImageMeta = this.buildInputImageMeta(file, imageInfo)
+        if (inputImageMeta.possibleTransparent) {
+          wx.showModal({
+            title: '检测到透明素材',
+            content: '这张图片可能带透明背景，系统会尽量保留透明区域，并在生成图纸时把透明像素作为空格处理。',
+            showCancel: false
+          })
+        }
         trackEvent('image_upload_selected', {
           detail: {
             size: file.size || 0,
             width: imageWidth,
             height: imageHeight,
-            infoSource: imageInfo.source
+            infoSource: imageInfo.source,
+            possibleTransparent: inputImageMeta.possibleTransparent
           }
         })
         this.setData({
@@ -181,7 +191,8 @@ Page({
           editorX: 0,
           editorY: 0,
           editorScale: 1,
-          imageMetaText: sizeMB ? `已选择 · ${sizeMB}MB` : '已选择图片'
+          inputImageMeta,
+          imageMetaText: this.buildImageMetaText(sizeMB, inputImageMeta)
         })
       }
     })
@@ -196,14 +207,37 @@ Page({
           resolve({
             width,
             height,
+            type: res.type || '',
+            path: tempFilePath,
             source: width && height ? 'getImageInfo' : 'empty'
           })
         },
         fail: () => {
-          resolve({ width: 0, height: 0, source: 'fallback' })
+          resolve({ width: 0, height: 0, type: '', path: tempFilePath, source: 'fallback' })
         }
       })
     })
+  },
+  buildInputImageMeta(file, imageInfo) {
+    const path = String((file && file.tempFilePath) || (imageInfo && imageInfo.path) || '').toLowerCase()
+    const type = String((imageInfo && imageInfo.type) || '').toLowerCase()
+    const format = type || (path.match(/\.([a-z0-9]+)(?:\?|$)/) || [])[1] || 'unknown'
+    const possibleTransparent = ['png', 'webp', 'gif'].includes(format) || path.includes('.png') || path.includes('.webp') || path.includes('.gif')
+    return {
+      format,
+      possibleTransparent,
+      preserveStrategy: possibleTransparent ? 'preserve_alpha_empty_cells' : 'compressed_photo',
+      originalSize: file && file.size ? file.size : 0,
+      originalWidth: imageInfo && imageInfo.width ? imageInfo.width : 0,
+      originalHeight: imageInfo && imageInfo.height ? imageInfo.height : 0
+    }
+  },
+  buildImageMetaText(sizeMB, inputImageMeta) {
+    const sizeText = sizeMB ? `${sizeMB}MB` : '图片'
+    if (inputImageMeta && inputImageMeta.possibleTransparent) {
+      return `已选择 · ${sizeText} · 透明素材`
+    }
+    return `已选择 · ${sizeText}`
   },
   clearImage() {
     this.setData({
@@ -214,6 +248,7 @@ Page({
       editorSourceImagePath: '',
       showImageEditor: false,
       confirmedEditState: null,
+      inputImageMeta: null,
       imageSize: 0,
       imageWidth: 0,
       imageHeight: 0,
@@ -260,7 +295,7 @@ Page({
       showImageEditor: false,
       imageWidth: 800,
       imageHeight: 800,
-      imageMetaText: '已确认取景'
+      imageMetaText: this.data.inputImageMeta && this.data.inputImageMeta.possibleTransparent ? '已确认取景 · 保留透明' : '已确认取景'
     })
     trackEvent('image_edit_confirmed', {
       detail: {
@@ -518,7 +553,8 @@ Page({
         photoMode: this.data.photoMode,
         photoModeLabel: this.data.photoModeLabel,
         outline: this.data.selectedOutline,
-        editState: this.data.confirmedEditState
+        editState: this.data.confirmedEditState,
+        inputImageMeta: this.data.inputImageMeta
       }
       const app = getApp()
       app.globalData.currentDraft = draft

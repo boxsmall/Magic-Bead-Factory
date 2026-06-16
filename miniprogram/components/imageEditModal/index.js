@@ -27,6 +27,10 @@ Component({
     imageHeight: {
       type: Number,
       value: 0
+    },
+    preserveTransparent: {
+      type: Boolean,
+      value: false
     }
   },
   data: {
@@ -180,8 +184,12 @@ Component({
         const scaleToOutput = outputSize / this.data.frameWidth
         const ctx = wx.createCanvasContext('imageEditOutputCanvas', this)
 
-        ctx.setFillStyle('#FFFFFF')
-        ctx.fillRect(0, 0, outputSize, outputSize)
+        if (!this.properties.preserveTransparent) {
+          ctx.setFillStyle('#FFFFFF')
+          ctx.fillRect(0, 0, outputSize, outputSize)
+        } else {
+          ctx.clearRect(0, 0, outputSize, outputSize)
+        }
         ctx.save()
         ctx.translate(
           (this.data.editorX + this.data.baseImageWidth / 2) * scaleToOutput,
@@ -207,7 +215,7 @@ Component({
               height: outputSize,
               destWidth: outputSize,
               destHeight: outputSize,
-              fileType: 'jpg',
+              fileType: this.properties.preserveTransparent ? 'png' : 'jpg',
               quality: 0.95,
               success: resolve,
               fail: reject

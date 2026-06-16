@@ -1,0 +1,259 @@
+page {
+  height: 100vh;
+  overflow: hidden;
+  background: #181A1F;
+}
+
+.editor-page {
+  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #181A1F;
+  color: #FFFFFF;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.editor-top {
+  flex: 0 0 auto;
+  padding: calc(18rpx + env(safe-area-inset-top)) 20rpx 14rpx;
+  display: grid;
+  grid-template-columns: 108rpx 1fr 108rpx;
+  align-items: center;
+  gap: 12rpx;
+  background: #202329;
+  border-bottom: 2rpx solid rgba(255,255,255,.08);
+}
+
+.top-button,
+.save-button,
+.save-inline {
+  height: 58rpx;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  font-weight: 900;
+  box-sizing: border-box;
+}
+
+.top-button {
+  background: rgba(255,255,255,.08);
+  color: #FFFFFF;
+}
+
+.top-spacer {
+  width: 108rpx;
+  height: 1rpx;
+}
+
+.save-button,
+.save-inline {
+  background: #F8D84A;
+  color: #2F2A12;
+}
+
+.save-button.dirty,
+.save-inline.dirty {
+  box-shadow: 0 10rpx 24rpx rgba(248,216,74,.25);
+}
+
+.top-main {
+  min-width: 0;
+  text-align: center;
+}
+
+.editor-title {
+  font-size: 30rpx;
+  font-weight: 900;
+}
+
+.editor-subtitle {
+  margin-top: 4rpx;
+  color: rgba(255,255,255,.64);
+  font-size: 20rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bottom-panel {
+  flex: 0 0 auto;
+  padding: 8rpx 14rpx calc(10rpx + env(safe-area-inset-bottom));
+  background: #24272E;
+  border-top: 2rpx solid rgba(255,255,255,.08);
+  box-sizing: border-box;
+}
+
+.tool-grid,
+.action-grid,
+.option-row {
+  display: grid;
+  gap: 7rpx;
+}
+
+.tool-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.action-grid {
+  margin-top: 6rpx;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.option-row {
+  margin-top: 6rpx;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tool-chip,
+.option-chip,
+.current-color,
+.save-inline {
+  min-width: 0;
+  height: 40rpx;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18rpx;
+  font-weight: 900;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.tool-chip::after,
+.option-chip::after,
+.save-inline::after {
+  border: 0;
+}
+
+.tool-chip,
+.option-chip {
+  background: rgba(255,255,255,.08);
+  color: rgba(255,255,255,.82);
+}
+
+.tool-chip.active,
+.option-chip.active {
+  background: #F8D84A;
+  color: #2F2A12;
+}
+
+.tool-chip.disabled {
+  opacity: .38;
+}
+
+.current-color {
+  border: 2rpx solid rgba(255,255,255,.28);
+  font-size: 16rpx;
+  flex: 0 0 66rpx;
+}
+
+.status-row {
+  margin-top: 6rpx;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.mode-hint {
+  flex: 1;
+  min-width: 0;
+  min-height: 24rpx;
+  color: rgba(255,255,255,.70);
+  font-size: 16rpx;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.canvas-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10rpx;
+  box-sizing: border-box;
+}
+
+.canvas-area {
+  width: 100%;
+  height: 100%;
+  border-radius: 20rpx;
+  background: #111318;
+  overflow: hidden;
+  position: relative;
+  touch-action: none;
+}
+
+.edit-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #111318;
+  box-sizing: border-box;
+}
+
+.palette-scroll {
+  margin-top: 7rpx;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.palette-row {
+  display: inline-flex;
+  gap: 8rpx;
+}
+
+.palette-item {
+  width: 54rpx;
+  padding: 5rpx 3rpx;
+  border-radius: 12rpx;
+  background: rgba(255,255,255,.08);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+  box-sizing: border-box;
+}
+
+.palette-item.active {
+  background: rgba(248,216,74,.20);
+  box-shadow: inset 0 0 0 3rpx #F8D84A;
+}
+
+.palette-swatch {
+  width: 30rpx;
+  height: 30rpx;
+  border-radius: 8rpx;
+  border: 2rpx solid rgba(255,255,255,.24);
+  box-sizing: border-box;
+}
+
+.palette-code {
+  color: #FFFFFF;
+  font-size: 15rpx;
+  font-weight: 900;
+}
+
+.editor-page.empty {
+  align-items: center;
+  justify-content: center;
+  gap: 18rpx;
+  padding: 40rpx;
+}
+
+.empty-title {
+  font-size: 36rpx;
+  font-weight: 900;
+}
+
+.empty-desc {
+  color: rgba(255,255,255,.66);
+  font-size: 26rpx;
+}
