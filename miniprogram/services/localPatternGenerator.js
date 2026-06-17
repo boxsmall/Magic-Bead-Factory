@@ -159,6 +159,9 @@ function buildPatternTask(options, size, pixels) {
   const colorLimit = Number(options.colorLimit) || 24
   const contentPreset = options.contentPreset || (options.photoMode === true || options.photoMode === 'photo' ? 'portrait' : 'normal')
   const photoMode = contentPreset === 'portrait' || options.photoMode === true || options.photoMode === 'photo'
+  const backgroundCleanupMode = normalizeBackgroundCleanupMode(options.backgroundCleanupMode)
+  const backgroundCleanupLabel = getBackgroundCleanupLabel(backgroundCleanupMode)
+  const sourcePixels = applyBackgroundCleanupToPixels(pixels, size, backgroundCleanupMode)
   const paletteInfo = buildEffectivePalette(options)
   const sourcePalette = getPaletteById(paletteInfo.paletteId)
   const sourceColors = paletteInfo.colors || []
@@ -167,7 +170,7 @@ function buildPatternTask(options, size, pixels) {
     throw new Error('可用色号为空，请关闭库存筛选或清空排除色后再生成')
   }
 
-  const initialGrid = pixels.map((pixel) => {
+  const initialGrid = sourcePixels.map((pixel) => {
     if (!pixel) return { code: '', color: 'transparent', empty: true }
     const color = findNearestColor(pixel, sourceColors)
     return {
@@ -175,17 +178,19 @@ function buildPatternTask(options, size, pixels) {
       color: color.hex
     }
   })
-  const selectedColors = pickDominantColors(initialGrid, colorLimit, pixels, contentPreset, sourceColors)
+  const selectedColors = pickDominantColors(initialGrid, colorLimit, sourcePixels, contentPreset, sourceColors)
   const targetColors = selectedColors.length ? selectedColors : sourceColors.slice(0, Math.max(1, colorLimit))
-  const grid = options.dithering === true
-    ? mapPixelsToGridWithDithering(pixels, size, targetColors)
-    : mapPixelsToGrid(pixels, targetColors)
+  const matchedGrid = options.dithering === true
+    ? mapPixelsToGridWithDithering(sourcePixels, size, targetColors)
+    : mapPixelsToGrid(sourcePixels, targetColors)
+  const noiseFilter = options.noiseFilter !== false
+  const grid = noiseFilter ? applyNoiseFilterToGrid(matchedGrid, size, targetColors) : matchedGrid
   const outlinedGrid = applyOutlineToGrid(grid, size, options.outline, targetColors)
   const materialPalette = mergePalettes(targetColors, sourceColors)
   const materials = buildMaterialStats(outlinedGrid, materialPalette)
   const qualityWarnings = mergeQualityWarnings(
     options.qualityWarnings || [],
-    analyzeImageQualityFromPixels(pixels, size)
+    analyzeImageQualityFromPixels(sourcePixels, size)
   )
 
   return {
@@ -222,6 +227,10 @@ function buildPatternTask(options, size, pixels) {
     contentPresetLabel: options.contentPresetLabel || getContentPresetLabel(contentPreset),
     dithering: options.dithering === true,
     ditheringLabel: options.dithering === true ? '已开启' : '未开启',
+    noiseFilter,
+    noiseFilterLabel: noiseFilter ? '已开启' : '已关闭',
+    backgroundCleanupMode,
+    backgroundCleanupLabel,
     outline: options.outline || 'light',
     inputImageMeta: options.inputImageMeta || null,
     qualityWarnings,
@@ -231,6 +240,103 @@ function buildPatternTask(options, size, pixels) {
     materials,
     createdAt: Date.now()
   }
+}
+
+function normalizeBackgroundCleanupMode(mode) {
+  return mode === 'light' ? 'light' : 'off'
+}
+
+function getBackgroundCleanupLabel(mode) {
+  return mode === 'light' ? '浅色背景' : '关闭'
+}
+
+function applyBackgroundCleanupToPixels(pixels, size, mode) {
+  const backgroundCleanupMode = normalizeBackgroundCleanupMode(mode)
+  const width = Number(size && size.width) || 0
+  const height = Number(size && size.height) || 0
+  if (backgroundCleanupMode === 'off' || !width || !height || !pixels || !pixels.length) return pixels
+
+  const backgroundColor = detectLightBackgroundColor(pixels, width, height)
+  if (!backgroundColor) return pixels
+
+  const nextPixels = pixels.slice()
+  const visited = new Array(pixels.length).fill(false)
+  const stack = []
+
+  getEdgeIndexes(width, height).forEach((index) => {
+    if (visited[index]) return
+    const pixel = pixels[index]
+    if (!isLightBackgroundCandidate(pixel)) return
+    if (colorDistance(pixel, backgroundColor) > 42) return
+    visited[index] = true
+    stack.push(index)
+  })
+
+  while (stack.length) {
+    const index = stack.pop()
+    nextPixels[index] = null
+
+    getOrthogonalNeighborIndexes(index, width, height).forEach((neighborIndex) => {
+      if (visited[neighborIndex]) return
+      const neighbor = pixels[neighborIndex]
+      if (!isLightBackgroundCandidate(neighbor)) return
+      if (colorDistance(neighbor, backgroundColor) > 42) return
+      visited[neighborIndex] = true
+      stack.push(neighborIndex)
+    })
+  }
+
+  return nextPixels
+}
+
+function detectLightBackgroundColor(pixels, width, height) {
+  const samples = []
+  getEdgeIndexes(width, height).forEach((index) => {
+    const pixel = pixels[index]
+    if (isLightBackgroundCandidate(pixel)) samples.push(pixel)
+  })
+  if (samples.length < Math.max(3, Math.floor((width + height) * 0.08))) return null
+
+  const sum = samples.reduce((acc, pixel) => {
+    acc[0] += pixel[0]
+    acc[1] += pixel[1]
+    acc[2] += pixel[2]
+    return acc
+  }, [0, 0, 0])
+
+  return [
+    Math.round(sum[0] / samples.length),
+    Math.round(sum[1] / samples.length),
+    Math.round(sum[2] / samples.length)
+  ]
+}
+
+function isLightBackgroundCandidate(pixel) {
+  if (!pixel) return false
+  const hsl = rgbToHsl(pixel)
+  const max = Math.max(pixel[0], pixel[1], pixel[2])
+  const min = Math.min(pixel[0], pixel[1], pixel[2])
+  return (hsl.l >= 0.78 && hsl.s <= 0.22) || (min >= 190 && max - min <= 48)
+}
+
+function getEdgeIndexes(width, height) {
+  const indexes = []
+  const seen = {}
+  for (let x = 0; x < width; x += 1) {
+    addEdgeIndex(indexes, seen, x)
+    addEdgeIndex(indexes, seen, (height - 1) * width + x)
+  }
+  for (let y = 1; y < height - 1; y += 1) {
+    addEdgeIndex(indexes, seen, y * width)
+    addEdgeIndex(indexes, seen, y * width + width - 1)
+  }
+  return indexes
+}
+
+function addEdgeIndex(indexes, seen, index) {
+  if (seen[index]) return
+  seen[index] = true
+  indexes.push(index)
 }
 
 function mapPixelsToGrid(pixels, targetColors) {
@@ -289,12 +395,129 @@ function diffuseError(pixels, width, height, x, y, error, ratio) {
   pixel[2] += error[2] * ratio
 }
 
+function applyNoiseFilterToGrid(grid, size, palette) {
+  const width = Number(size && size.width) || 0
+  const height = Number(size && size.height) || 0
+  if (!width || !height || !grid || !grid.length) return grid
+
+  const colorMap = buildPaletteMap(palette)
+  const nextGrid = grid.map((cell) => cell ? { ...cell } : cell)
+  const visited = new Array(grid.length).fill(false)
+
+  for (let index = 0; index < grid.length; index += 1) {
+    const cell = grid[index]
+    if (!cell || !cell.code || visited[index]) continue
+
+    const component = collectColorComponent(grid, width, height, index, visited)
+    if (component.length > 2) continue
+
+    const replacement = findDominantNeighborColor(grid, width, height, component, cell.code, colorMap)
+    if (!replacement) continue
+
+    component.forEach((cellIndex) => {
+      nextGrid[cellIndex] = {
+        code: replacement.code,
+        color: replacement.hex
+      }
+    })
+  }
+
+  return nextGrid
+}
+
+function buildPaletteMap(palette) {
+  const map = {}
+  ;(palette || markColors).forEach((color) => {
+    if (color && color.code) map[color.code] = color
+  })
+  return map
+}
+
+function collectColorComponent(grid, width, height, startIndex, visited) {
+  const targetCode = grid[startIndex] && grid[startIndex].code
+  const stack = [startIndex]
+  const component = []
+  visited[startIndex] = true
+
+  while (stack.length) {
+    const index = stack.pop()
+    component.push(index)
+    getOrthogonalNeighborIndexes(index, width, height).forEach((neighborIndex) => {
+      if (visited[neighborIndex]) return
+      const neighbor = grid[neighborIndex]
+      if (!neighbor || neighbor.code !== targetCode) return
+      visited[neighborIndex] = true
+      stack.push(neighborIndex)
+    })
+  }
+
+  return component
+}
+
+function findDominantNeighborColor(grid, width, height, component, sourceCode, colorMap) {
+  const counts = {}
+  component.forEach((index) => {
+    getNeighborIndexes(index, width, height).forEach((neighborIndex) => {
+      const neighbor = grid[neighborIndex]
+      if (!neighbor || !neighbor.code || neighbor.code === sourceCode) return
+      counts[neighbor.code] = (counts[neighbor.code] || 0) + 1
+    })
+  })
+
+  let bestCode = ''
+  let bestCount = 0
+  Object.keys(counts).forEach((code) => {
+    if (counts[code] > bestCount) {
+      bestCode = code
+      bestCount = counts[code]
+    }
+  })
+
+  if (!bestCode || bestCount < 2) return null
+  const color = colorMap[bestCode] || markColors.find((item) => item.code === bestCode)
+  return color ? { code: color.code, hex: color.hex } : null
+}
+
+function getOrthogonalNeighborIndexes(index, width, height) {
+  const x = index % width
+  const y = Math.floor(index / width)
+  const indexes = []
+  if (x > 0) indexes.push(index - 1)
+  if (x < width - 1) indexes.push(index + 1)
+  if (y > 0) indexes.push(index - width)
+  if (y < height - 1) indexes.push(index + width)
+  return indexes
+}
+
+function getNeighborIndexes(index, width, height) {
+  const x = index % width
+  const y = Math.floor(index / width)
+  const indexes = []
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      if (!dx && !dy) continue
+      const nx = x + dx
+      const ny = y + dy
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+      indexes.push(ny * width + nx)
+    }
+  }
+  return indexes
+}
+
 function clampRgb(rgb) {
   return [
     Math.max(0, Math.min(255, Math.round(rgb[0]))),
     Math.max(0, Math.min(255, Math.round(rgb[1]))),
     Math.max(0, Math.min(255, Math.round(rgb[2])))
   ]
+}
+
+function colorDistance(a, b) {
+  const dr = a[0] - b[0]
+  const dg = a[1] - b[1]
+  const db = a[2] - b[2]
+  return Math.sqrt(dr * dr + dg * dg + db * db)
 }
 
 function applyOutlineToGrid(grid, size, outline, selectedPalette) {
@@ -571,6 +794,8 @@ module.exports = {
   generatePatternFromImage,
   calculateAspectFitRect,
   applyOutlineToGrid,
+  applyNoiseFilterToGrid,
+  applyBackgroundCleanupToPixels,
   buildPatternTask,
   mapPixelsToGridWithDithering
 }

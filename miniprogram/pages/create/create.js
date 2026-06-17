@@ -101,6 +101,11 @@ Page({
     inventorySearchKeyword: '',
     inventoryColorList: [],
     dithering: false,
+    noiseFilter: true,
+    noiseFilterLabel: '已开启',
+    backgroundCleanupEnabled: false,
+    backgroundCleanupMode: 'off',
+    backgroundCleanupLabel: '关闭',
     ditheringLabel: '未开启',
     contentPreset: 'normal',
     contentPresetLabel: '普通',
@@ -886,6 +891,21 @@ Page({
       ditheringLabel: enabled ? '已开启' : '未开启'
     })
   },
+  toggleNoiseFilter(e) {
+    const enabled = e.detail ? e.detail.value === true : !this.data.noiseFilter
+    this.setData({
+      noiseFilter: enabled,
+      noiseFilterLabel: enabled ? '已开启' : '已关闭'
+    })
+  },
+  toggleBackgroundCleanup(e) {
+    const enabled = e.detail ? e.detail.value === true : this.data.backgroundCleanupMode !== 'light'
+    this.setData({
+      backgroundCleanupEnabled: enabled,
+      backgroundCleanupMode: enabled ? 'light' : 'off',
+      backgroundCleanupLabel: enabled ? '浅色背景' : '关闭'
+    })
+  },
   toggleInventoryOnly(e) {
     const enabled = e.detail ? e.detail.value === true : !this.data.useInventoryOnly
     this.setData({ useInventoryOnly: enabled })
@@ -1131,6 +1151,10 @@ Page({
         contentPresetLabel: this.data.contentPresetLabel,
         dithering: this.data.dithering,
         ditheringLabel: this.data.ditheringLabel,
+        noiseFilter: this.data.noiseFilter,
+        noiseFilterLabel: this.data.noiseFilterLabel,
+        backgroundCleanupMode: this.data.backgroundCleanupMode,
+        backgroundCleanupLabel: this.data.backgroundCleanupLabel,
         useInventoryOnly: this.data.useInventoryOnly,
         availableColorCodes: this.data.availableColorCodes,
         excludedColorCodes: this.data.excludedColorCodes,
@@ -1165,7 +1189,8 @@ Page({
           colorCount: task.colorCount,
           paletteId: task.paletteId,
           dithering: task.dithering,
-          contentPreset: task.contentPreset
+          contentPreset: task.contentPreset,
+          backgroundCleanupMode: task.backgroundCleanupMode
         }
       })
     } catch (error) {

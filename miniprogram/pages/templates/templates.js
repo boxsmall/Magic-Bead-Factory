@@ -9,7 +9,8 @@ Page({
     templates: [],
     filteredTemplates: []
   },
-  onLoad() {
+  noop() {},
+  onLoad(options = {}) {
     const viewTemplates = templates.map((item) => ({
       ...item,
       previewGrid: item.grid.map((cell, index) => ({
@@ -24,6 +25,9 @@ Page({
     trackEvent('template_list_loaded', {
       detail: { count: viewTemplates.length }
     })
+    if (options.templateId) {
+      setTimeout(() => this.openTemplateById(options.templateId), 100)
+    }
   },
   selectCategory(e) {
     const key = e.currentTarget.dataset.key || 'all'
@@ -36,7 +40,9 @@ Page({
     })
   },
   openTemplate(e) {
-    const id = e.currentTarget.dataset.id
+    this.openTemplateById(e.currentTarget.dataset.id)
+  },
+  openTemplateById(id) {
     const template = templates.find((item) => item.id === id)
     if (!template) return
 
@@ -61,5 +67,16 @@ Page({
     wx.navigateTo({
       url: `/pages/result/result?taskId=${task.taskId}`
     })
+  },
+  onShareAppMessage(e) {
+    const templateId = e.target && e.target.dataset && e.target.dataset.id
+    const template = templates.find((item) => item.id === templateId)
+    trackEvent('share_started', {
+      detail: { source: 'templates', templateId: templateId || '' }
+    })
+    return {
+      title: template ? `${template.title} · 拼豆模板图` : '神奇拼豆工厂模板图',
+      path: template ? `/pages/templates/templates?templateId=${template.id}` : '/pages/templates/templates'
+    }
   }
 })

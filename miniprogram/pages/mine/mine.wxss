@@ -274,7 +274,7 @@
   flex: 1;
   min-width: 0;
   position: relative;
-  padding-right: 64rpx;
+  padding-right: 120rpx;
 }
 
 .pattern-title {
@@ -313,6 +313,24 @@
 
 .pattern-delete-inline.disabled {
   opacity: .55;
+}
+
+.pattern-share-inline {
+  position: absolute;
+  top: -4rpx;
+  right: 56rpx;
+  width: 58rpx;
+  height: 48rpx;
+  border-radius: 16rpx;
+  background: #FFFDF7;
+  border: 2rpx solid #EDE3A8;
+  color: #6F5A00;
+  font-size: 22rpx;
+  font-weight: 900;
+  line-height: 44rpx;
+  text-align: center;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 .pattern-action {

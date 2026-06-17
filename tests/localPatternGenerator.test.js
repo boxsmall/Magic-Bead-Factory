@@ -1,6 +1,8 @@
 const assert = require('assert')
 const {
   applyOutlineToGrid,
+  applyNoiseFilterToGrid,
+  applyBackgroundCleanupToPixels,
   calculateAspectFitRect,
   buildPatternTask,
   mapPixelsToGridWithDithering
@@ -70,6 +72,53 @@ function nearlyEqual(actual, expected) {
 }
 
 {
+  const palette = ['A1', 'A10'].map((code) => markColors.find((color) => color.code === code))
+  const grid = [
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A10', color: '#F47E38' },
+    { code: 'A1', color: '#FAF5CD' },
+    { code: '', color: 'transparent', empty: true },
+    { code: 'A1', color: '#FAF5CD' },
+    { code: 'A1', color: '#FAF5CD' }
+  ]
+  const filtered = applyNoiseFilterToGrid(grid, { width: 3, height: 3 }, palette)
+  assert.strictEqual(filtered[4].code, 'A1')
+  assert.strictEqual(filtered[6].empty, true)
+  assert.strictEqual(filtered[6].code, '')
+}
+
+{
+  const bg = [245, 245, 242]
+  const dark = [70, 70, 70]
+  const innerLight = [248, 248, 245]
+  const pixels = [
+    bg, bg, bg, bg, null,
+    bg, dark, dark, dark, bg,
+    bg, dark, innerLight, dark, bg,
+    bg, dark, dark, dark, bg,
+    bg, bg, bg, bg, bg
+  ]
+  const cleaned = applyBackgroundCleanupToPixels(pixels, { width: 5, height: 5 }, 'light')
+  assert.strictEqual(cleaned[0], null)
+  assert.strictEqual(cleaned[4], null)
+  assert.deepStrictEqual(cleaned[6], dark)
+  assert.deepStrictEqual(cleaned[12], innerLight)
+}
+
+{
+  const pixels = [
+    [245, 245, 245], [245, 245, 245], [245, 245, 245],
+    [245, 245, 245], [90, 90, 90], [245, 245, 245],
+    [245, 245, 245], [245, 245, 245], [245, 245, 245]
+  ]
+  const unchanged = applyBackgroundCleanupToPixels(pixels, { width: 3, height: 3 }, 'off')
+  assert.strictEqual(unchanged, pixels)
+}
+
+{
   const palettes = listPalettes()
   assert(palettes.length >= 5)
   assert(getPaletteById('artkal').colors.length > 100)
@@ -102,11 +151,15 @@ function nearlyEqual(actual, expected) {
     useInventoryOnly: true,
     excludedColorCodes: [],
     contentPreset: 'anime',
-    dithering: false
+    dithering: false,
+    backgroundCleanupMode: 'light'
   }, { width: 2, height: 2 }, pixels)
   assert.strictEqual(task.paletteId, 'artkal')
   assert.strictEqual(task.brandId, 'artkal')
   assert.strictEqual(task.useInventoryOnly, true)
+  assert.strictEqual(task.noiseFilter, true)
+  assert.strictEqual(task.backgroundCleanupMode, 'light')
+  assert.strictEqual(task.backgroundCleanupLabel, '浅色背景')
   assert(task.materials.every((item) => ['S02', 'S13'].includes(item.code)))
   assert(task.colorCount <= 2)
 }

@@ -1,5 +1,6 @@
 const { getPaletteById, markColors } = require('../../data/palettes')
 const { getGenerationTask, saveGenerationTask } = require('../../services/generationStore')
+const { generatePatternFromImage } = require('../../services/localPatternGenerator')
 const { saveCloudGenerationTask, saveCloudPattern } = require('../../services/cloudTaskStore')
 const { recordSavedPattern } = require('../../services/userAccount')
 const { getDeveloperContact, saveFeedback } = require('../../services/feedback')
@@ -24,10 +25,18 @@ Page({
     contentPreset: 'normal',
     contentPresetLabel: '普通',
     dithering: false,
+    noiseFilter: false,
+    noiseFilterLabel: '',
+    backgroundCleanupMode: 'off',
+    backgroundCleanupLabel: '关闭',
     ditheringLabel: '未开启',
     useInventoryOnly: false,
     excludedColorCodes: [],
     gridSize: 0,
+    resultSizeOptions: ['16脳16', '26脳26', '29脳29', '32脳32', '50脳50', '52脳52', '58脳58', '64脳64', '80脳80', '87脳87', '100脳100', '116脳116'],
+    showResultSizeSheet: false,
+    resizeGenerating: false,
+    samplingCanvasVisible: false,
     saved: false,
     pngExported: false,
     pngTempPath: '',
@@ -39,6 +48,9 @@ Page({
     exportGridColor: '#000000',
     exportMirrorX: false,
     exportMirrorY: false,
+    exportWatermarkEnabled: false,
+    exportWatermarkText: '',
+    exportWatermarkBrand: true,
     previewTempPath: '',
     patternPreviewTempPath: '',
     previewReady: false,
@@ -107,6 +119,10 @@ Page({
       contentPresetLabel: task.contentPresetLabel || task.photoModeLabel || '普通',
       dithering: task.dithering === true,
       ditheringLabel: task.dithering ? '已开启' : '未开启',
+      noiseFilter: task.noiseFilter === true,
+      noiseFilterLabel: task.noiseFilterLabel || (task.noiseFilter ? '已开启' : '已关闭'),
+      backgroundCleanupMode: task.backgroundCleanupMode || 'off',
+      backgroundCleanupLabel: task.backgroundCleanupLabel || (task.backgroundCleanupMode === 'light' ? '浅色背景' : '关闭'),
       useInventoryOnly: task.useInventoryOnly === true,
       excludedColorCodes: task.excludedColorCodes || [],
       gridSize: task.gridSize,
@@ -145,6 +161,10 @@ Page({
       contentPresetLabel: task.contentPresetLabel || task.photoModeLabel || '普通',
       dithering: task.dithering === true,
       ditheringLabel: task.dithering ? '已开启' : '未开启',
+      noiseFilter: task.noiseFilter === true,
+      noiseFilterLabel: task.noiseFilterLabel || (task.noiseFilter ? '已开启' : '已关闭'),
+      backgroundCleanupMode: task.backgroundCleanupMode || 'off',
+      backgroundCleanupLabel: task.backgroundCleanupLabel || (task.backgroundCleanupMode === 'light' ? '浅色背景' : '关闭'),
       useInventoryOnly: task.useInventoryOnly === true,
       excludedColorCodes: task.excludedColorCodes || [],
       materials: task.materials || [],
@@ -162,6 +182,17 @@ Page({
       this.persistCurrentTask()
     }
   },
+  onShareAppMessage() {
+    trackEvent('share_started', {
+      taskId: this.data.taskId,
+      detail: { source: 'result' }
+    })
+    return {
+      title: `${this.data.patternSize} 拼豆图纸 · ${this.data.colorCount} 色 · ${this.data.beadCount} 颗`,
+      path: `/pages/index/index?sharedTaskId=${encodeURIComponent(this.data.taskId || '')}`,
+      imageUrl: this.data.previewTempPath || this.data.patternPreviewTempPath || ''
+    }
+  },
   resolveTask(taskId) {
     if (taskId) return getGenerationTask(taskId)
     return null
@@ -170,12 +201,149 @@ Page({
     const flags = []
     if (task.contentPresetLabel) flags.push(task.contentPresetLabel)
     if (task.dithering) flags.push('抖动')
+    if (task.noiseFilter) flags.push('杂色过滤')
+    if (task.backgroundCleanupMode === 'light') flags.push('背景清理')
     if (task.useInventoryOnly) flags.push('库存筛选')
     const flagText = flags.length ? ` · ${flags.join(' · ')}` : ''
     return `${task.palette || task.brandName || 'Mard 参考色卡'} · ${task.patternSize}${flagText} · 实际 ${task.colorCount} 色 / 上限 ${task.colorLimit || task.colorCount} 色 · ${task.beadCount} 颗`
   },
   switchTab(e) {
     this.setData({ activeTab: e.currentTarget.dataset.tab })
+  },
+  openResultSizeSheet() {
+    if (this.currentTask && this.currentTask.sourceType === 'template') {
+      wx.showToast({ title: '模板图暂不支持重算尺寸', icon: 'none' })
+      return
+    }
+    this.setData({ showResultSizeSheet: true })
+  },
+  closeResultSizeSheet() {
+    if (this.data.resizeGenerating) return
+    this.setData({ showResultSizeSheet: false })
+  },
+  selectResultSize(e) {
+    const size = e.currentTarget.dataset.size
+    if (!size || size === this.data.patternSize || this.data.resizeGenerating) return
+
+    if (this.data.editDirty) {
+      wx.showModal({
+        title: '重新生成尺寸？',
+        content: '切换尺寸会基于原裁剪图重新生成，当前手动编辑不会自动迁移。',
+        confirmText: '重新生成',
+        cancelText: '取消',
+        success: (res) => {
+          if (res.confirm) this.regenerateResultWithSize(size)
+        }
+      })
+      return
+    }
+
+    this.regenerateResultWithSize(size)
+  },
+  async regenerateResultWithSize(size) {
+    const baseTask = this.currentTask || {}
+    const imagePath = baseTask.originImage || baseTask.imageUrl || ''
+    if (!imagePath) {
+      wx.showToast({ title: '缺少原图，无法重算', icon: 'none' })
+      return
+    }
+
+    this.setData({
+      resizeGenerating: true,
+      samplingCanvasVisible: true,
+      previewReady: false
+    })
+    wx.showLoading({ title: '重新生成中' })
+
+    try {
+      const generated = await generatePatternFromImage(this, {
+        ...baseTask,
+        imagePath,
+        size,
+        canvasSelector: '#resultPatternSourceCanvas',
+        noiseFilter: baseTask.noiseFilter === true,
+        backgroundCleanupMode: baseTask.backgroundCleanupMode || 'off',
+        backgroundCleanupLabel: baseTask.backgroundCleanupLabel || (baseTask.backgroundCleanupMode === 'light' ? '浅色背景' : '关闭')
+      })
+      const nextTask = {
+        ...baseTask,
+        ...generated,
+        taskId: baseTask.taskId || generated.taskId,
+        createdAt: baseTask.createdAt || generated.createdAt,
+        updatedAt: Date.now(),
+        edited: false,
+        editVersion: baseTask.editVersion || 0
+      }
+      saveGenerationTask(nextTask)
+      saveCloudGenerationTask(nextTask)
+      this.applyTaskToPage(nextTask, {
+        showResultSizeSheet: false,
+        resizeGenerating: false,
+        samplingCanvasVisible: false,
+        saved: false,
+        pngExported: false,
+        pngTempPath: ''
+      })
+      trackEvent('pattern_resized_regenerated', {
+        taskId: nextTask.taskId,
+        detail: { size }
+      })
+      wx.hideLoading()
+      wx.showToast({ title: '已重新生成', icon: 'success' })
+    } catch (error) {
+      this.setData({
+        resizeGenerating: false,
+        samplingCanvasVisible: false
+      })
+      wx.hideLoading()
+      trackError('pattern_resize_regenerate_failed', error, {
+        taskId: baseTask.taskId,
+        detail: { size }
+      })
+      wx.showToast({ title: error && error.message ? error.message : '重新生成失败', icon: 'none' })
+    }
+  },
+  applyTaskToPage(task, extraData = {}) {
+    const materials = task.materials || []
+    const paletteColors = this.buildPaletteColors(materials)
+    const currentColor = paletteColors[0] || { code: '', hex: '#FFFFFF' }
+    this.currentTask = task
+    this.currentGrid = task.grid || []
+    this.data.grid = this.currentGrid
+    this.setData({
+      statusText: this.buildStatusText(task),
+      patternSize: task.patternSize,
+      beadCount: task.beadCount,
+      colorCount: task.colorCount,
+      colorLimit: task.colorLimit || task.colorCount,
+      paletteId: task.paletteId || task.brandId || '',
+      brandId: task.brandId || task.paletteId || '',
+      brandName: task.brandName || task.palette || '',
+      photoMode: task.photoMode === true,
+      photoModeLabel: task.photoModeLabel || '普通图片',
+      contentPreset: task.contentPreset || (task.photoMode ? 'portrait' : 'normal'),
+      contentPresetLabel: task.contentPresetLabel || task.photoModeLabel || '普通',
+      dithering: task.dithering === true,
+      ditheringLabel: task.dithering ? '已开启' : '未开启',
+      noiseFilter: task.noiseFilter === true,
+      noiseFilterLabel: task.noiseFilterLabel || (task.noiseFilter ? '已开启' : '已关闭'),
+      backgroundCleanupMode: task.backgroundCleanupMode || 'off',
+      backgroundCleanupLabel: task.backgroundCleanupLabel || (task.backgroundCleanupMode === 'light' ? '浅色背景' : '关闭'),
+      useInventoryOnly: task.useInventoryOnly === true,
+      excludedColorCodes: task.excludedColorCodes || [],
+      gridSize: task.gridSize,
+      materials,
+      paletteColors,
+      currentColorCode: currentColor.code,
+      currentColorHex: currentColor.hex,
+      currentTextColor: this.getReadableTextColor(currentColor.hex),
+      editDirty: task.edited === true,
+      editCanvasSize: this.calculateEditCanvasSize(task.gridSize),
+      previewReady: false,
+      ...extraData
+    }, () => {
+      this.preparePreviewImages()
+    })
   },
   togglePreviewOption(e) {
     const key = e.currentTarget.dataset.key
@@ -458,6 +626,10 @@ Page({
       contentPresetLabel: baseTask.contentPresetLabel || draft.contentPresetLabel || this.data.contentPresetLabel || '普通',
       dithering: baseTask.dithering === true || draft.dithering === true || this.data.dithering === true,
       ditheringLabel: baseTask.ditheringLabel || draft.ditheringLabel || this.data.ditheringLabel || '未开启',
+      noiseFilter: baseTask.noiseFilter === true || draft.noiseFilter === true || this.data.noiseFilter === true,
+      noiseFilterLabel: baseTask.noiseFilterLabel || draft.noiseFilterLabel || this.data.noiseFilterLabel || '已关闭',
+      backgroundCleanupMode: baseTask.backgroundCleanupMode || draft.backgroundCleanupMode || this.data.backgroundCleanupMode || 'off',
+      backgroundCleanupLabel: baseTask.backgroundCleanupLabel || draft.backgroundCleanupLabel || this.data.backgroundCleanupLabel || '关闭',
       useInventoryOnly: baseTask.useInventoryOnly === true || draft.useInventoryOnly === true || this.data.useInventoryOnly === true,
       availableColorCodes: baseTask.availableColorCodes || draft.availableColorCodes || [],
       excludedColorCodes: baseTask.excludedColorCodes || draft.excludedColorCodes || this.data.excludedColorCodes || [],
@@ -730,6 +902,82 @@ Page({
   async exportPNG() {
     this.setData({ showExportSheet: true })
   },
+  exportPatternDataFile() {
+    try {
+      const filePath = this.writePatternDataFile()
+      this.recordExport('data_file', filePath, {
+        exportMode: 'data_file',
+        pageCount: 1,
+        cellSize: 0,
+        gridSize: this.data.gridSize,
+        estimatedPixels: 0,
+        fileSizeLimitMB: 0
+      })
+      trackEvent('pattern_data_exported', {
+        taskId: this.data.taskId,
+        detail: { gridSize: this.data.gridSize, filePath }
+      })
+      wx.showModal({
+        title: '图纸数据已导出',
+        content: '数据已保存到小程序本地文件，可用于后续版本继续编辑或备份。',
+        showCancel: false
+      })
+    } catch (error) {
+      trackError('pattern_data_export_failed', error, { taskId: this.data.taskId })
+      wx.showToast({ title: error && error.message ? error.message : '数据导出失败', icon: 'none' })
+    }
+  },
+  writePatternDataFile() {
+    if (!wx.getFileSystemManager || !wx.env || !wx.env.USER_DATA_PATH) {
+      throw new Error('当前环境不支持文件导出')
+    }
+
+    this.refreshEditSummary()
+    const data = this.buildPatternDataFile()
+    const safeTaskId = String(this.data.taskId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '_')
+    const filePath = `${wx.env.USER_DATA_PATH}/magic-bead-pattern-${safeTaskId}.json`
+    wx.getFileSystemManager().writeFileSync(filePath, JSON.stringify(data))
+    return filePath
+  },
+  buildPatternDataFile() {
+    const currentTask = this.buildCurrentTask()
+    return {
+      format: 'magic-bead-pattern',
+      version: '1.6.0',
+      name: currentTask.title || '神奇拼豆图纸',
+      createdAt: currentTask.createdAt || Date.now(),
+      exportedAt: Date.now(),
+      sourceType: currentTask.sourceType || currentTask.source || 'upload',
+      grid: {
+        width: this.data.gridSize,
+        height: this.data.gridSize
+      },
+      palette: {
+        brandId: currentTask.brandId,
+        brandName: currentTask.brandName,
+        paletteId: currentTask.paletteId,
+        colors: this.data.paletteColors || []
+      },
+      cells: {
+        encoding: 'code-csv',
+        data: this.getGrid().map((cell) => (cell && cell.code ? cell.code : '')).join(',')
+      },
+      materials: currentTask.materials || [],
+      beadCount: currentTask.beadCount,
+      colorCount: currentTask.colorCount,
+      options: {
+        patternSize: currentTask.patternSize,
+        colorLimit: currentTask.colorLimit,
+        contentPreset: currentTask.contentPreset,
+        dithering: currentTask.dithering === true,
+        noiseFilter: currentTask.noiseFilter === true,
+        backgroundCleanupMode: currentTask.backgroundCleanupMode || 'off',
+        useInventoryOnly: currentTask.useInventoryOnly === true,
+        excludedColorCodes: currentTask.excludedColorCodes || [],
+        exportConfig: currentTask.exportConfig || null
+      }
+    }
+  },
   closeExportSheet() {
     this.setData({ showExportSheet: false })
   },
@@ -748,6 +996,15 @@ Page({
   toggleExportMirrorY(e) {
     this.setData({ exportMirrorY: e.detail.value })
   },
+  toggleExportWatermark(e) {
+    this.setData({ exportWatermarkEnabled: e.detail.value === true })
+  },
+  toggleExportWatermarkBrand(e) {
+    this.setData({ exportWatermarkBrand: e.detail.value === true })
+  },
+  onExportWatermarkInput(e) {
+    this.setData({ exportWatermarkText: String(e.detail.value || '').slice(0, 16) })
+  },
   async confirmExportPNG() {
     wx.showLoading({ title: '准备导出' })
     this.setData({ exporting: true, exportProgressText: '' })
@@ -756,6 +1013,13 @@ Page({
       const exportPlan = this.buildExportPlan()
       const tempFilePaths = []
       let savedCount = 0
+
+      if (this.data.exportMode === 'materials') {
+        wx.showLoading({ title: '导出材料清单' })
+        const materialPath = await this.generateMaterialListPng()
+        tempFilePaths.push(materialPath)
+        if (await this.savePngToAlbum(materialPath)) savedCount += 1
+      }
 
       if (this.data.exportMode === 'full' || this.data.exportMode === 'full_and_pages') {
         wx.showLoading({ title: '导出完整图' })
@@ -777,7 +1041,7 @@ Page({
       }
 
       const firstPath = tempFilePaths[0] || ''
-      this.recordExport('png', firstPath, exportPlan)
+      this.recordExport(this.data.exportMode === 'materials' ? 'materials' : 'png', firstPath, exportPlan)
       this.persistExportConfig(exportPlan)
       this.setData({
         showExportSheet: false,
@@ -828,6 +1092,9 @@ Page({
       gridSize: exportPlan.gridSize || this.data.gridSize,
       estimatedPixels: exportPlan.estimatedPixels || 0,
       fileSizeLimitMB: exportPlan.fileSizeLimitMB || 20,
+      watermarkEnabled: this.data.exportWatermarkEnabled === true,
+      watermarkBrand: this.data.exportWatermarkBrand === true,
+      watermarkText: this.data.exportWatermarkEnabled ? this.data.exportWatermarkText : '',
       createdAt: Date.now()
     })
     wx.setStorageSync('generation_export_logs', logs.slice(0, 100))
@@ -840,7 +1107,10 @@ Page({
       cellSize: exportPlan.cellSize,
       gridSize: exportPlan.gridSize,
       estimatedPixels: exportPlan.estimatedPixels,
-      fileSizeLimitMB: exportPlan.fileSizeLimitMB
+      fileSizeLimitMB: exportPlan.fileSizeLimitMB,
+      watermarkEnabled: this.data.exportWatermarkEnabled === true,
+      watermarkBrand: this.data.exportWatermarkBrand === true,
+      watermarkText: this.data.exportWatermarkEnabled ? this.data.exportWatermarkText : ''
     }
     this.currentTask = task
     saveGenerationTask(task)
@@ -848,7 +1118,9 @@ Page({
   buildExportPlan() {
     const fullMetrics = this.getFullExportMetrics()
     const pages = this.buildExportPages()
-    const pageCount = this.data.exportMode === 'full' ? 1 : (this.data.exportMode === 'pages' ? pages.length : pages.length + 1)
+    const pageCount = this.data.exportMode === 'full' || this.data.exportMode === 'materials'
+      ? 1
+      : (this.data.exportMode === 'pages' ? pages.length : pages.length + 1)
     return {
       exportMode: this.data.exportMode,
       pageCount,
@@ -985,10 +1257,12 @@ Page({
       ctx.setTextAlign('center')
       ctx.setTextBaseline('middle')
       ctx.setFontSize(30)
-      ctx.fillText('神奇拼豆工厂', canvasWidth / 2, 35)
+      if (this.data.exportWatermarkBrand) {
+        ctx.fillText('神奇拼豆工厂', canvasWidth / 2, 35)
+      }
       ctx.setFillStyle('#6F7482')
       ctx.setFontSize(16)
-      ctx.fillText(`${this.data.statusText}`, canvasWidth / 2, 61)
+      ctx.fillText(`${this.data.statusText}`, canvasWidth / 2, this.data.exportWatermarkBrand ? 61 : 42)
 
       this.drawAxis(ctx, gridSize, gridStartX, titleHeight, gridPixels, axisSize, 'top')
       this.drawAxis(ctx, gridSize, gridStartX, gridStartY + gridPixels, gridPixels, axisSize, 'bottom')
@@ -1023,6 +1297,83 @@ Page({
         columns: footerColumns,
         materials
       })
+      this.drawExportWatermark(ctx, canvasWidth, canvasHeight)
+
+      ctx.draw(false, () => {
+        wx.canvasToTempFilePath({
+          canvasId: 'patternExportCanvas',
+          width: canvasWidth,
+          height: canvasHeight,
+          destWidth: canvasWidth,
+          destHeight: canvasHeight,
+          fileType: 'png',
+          success: (res) => resolve(res.tempFilePath),
+          fail: reject
+        }, this)
+      })
+    })
+  },
+  generateMaterialListPng() {
+    return new Promise((resolve, reject) => {
+      const materials = this.buildMaterialStats(this.getGrid())
+      if (!materials.length) {
+        reject(new Error('材料清单为空'))
+        return
+      }
+
+      const canvasWidth = 1200
+      const padding = 48
+      const titleHeight = 150
+      const columnCount = 3
+      const columnGap = 24
+      const rowHeight = 78
+      const itemWidth = Math.floor((canvasWidth - padding * 2 - columnGap * (columnCount - 1)) / columnCount)
+      const rowCount = Math.ceil(materials.length / columnCount)
+      const canvasHeight = titleHeight + rowCount * rowHeight + 72
+      const ctx = wx.createCanvasContext('patternExportCanvas', this)
+
+      ctx.setFillStyle('#FFFDF7')
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight)
+      ctx.setFillStyle('#2E3138')
+      ctx.setTextAlign('left')
+      ctx.setTextBaseline('middle')
+      ctx.setFontSize(36)
+      ctx.fillText('材料清单', padding, 48)
+      ctx.setFontSize(20)
+      ctx.setFillStyle('#6F7482')
+      ctx.fillText(`${this.data.patternSize} · ${this.data.brandName || this.data.paletteId || '参考色卡'} · ${materials.length} 色 · ${this.data.beadCount} 颗`, padding, 92)
+      if (this.data.exportWatermarkBrand) {
+        ctx.fillText('神奇拼豆工厂', padding, 124)
+      }
+
+      materials.forEach((item, index) => {
+        const col = index % columnCount
+        const row = Math.floor(index / columnCount)
+        const x = padding + col * (itemWidth + columnGap)
+        const y = titleHeight + row * rowHeight
+
+        ctx.setFillStyle('#FFFFFF')
+        ctx.fillRect(x, y, itemWidth, rowHeight - 14)
+        ctx.setStrokeStyle('#EDE8D8')
+        ctx.setLineWidth(2)
+        ctx.strokeRect(x, y, itemWidth, rowHeight - 14)
+        ctx.setFillStyle(item.hex)
+        ctx.fillRect(x + 14, y + 13, 42, 42)
+        ctx.setStrokeStyle('rgba(46,49,56,.18)')
+        ctx.strokeRect(x + 14, y + 13, 42, 42)
+        ctx.setFillStyle('#2E3138')
+        ctx.setTextAlign('left')
+        ctx.setFontSize(18)
+        ctx.fillText(item.code, x + 70, y + 23)
+        ctx.setFillStyle('#6F7482')
+        ctx.setFontSize(14)
+        ctx.fillText(String(item.name || item.code).slice(0, 14), x + 70, y + 48)
+        ctx.setFillStyle('#2E3138')
+        ctx.setTextAlign('right')
+        ctx.setFontSize(22)
+        ctx.fillText(`${item.count} 颗`, x + itemWidth - 16, y + 33)
+      })
+      this.drawExportWatermark(ctx, canvasWidth, canvasHeight)
 
       ctx.draw(false, () => {
         wx.canvasToTempFilePath({
@@ -1139,6 +1490,7 @@ Page({
         y: gridStartY + gridPixelsY + axisSize + 28,
         width: canvasWidth - 32
       })
+      this.drawExportWatermark(ctx, canvasWidth, canvasHeight)
 
       ctx.draw(false, () => {
         wx.canvasToTempFilePath({
@@ -1332,6 +1684,18 @@ Page({
       ctx.fillText(item.code, x + layout.swatchWidth / 2, y + layout.swatchHeight / 2 + 6)
     })
   },
+  drawExportWatermark(ctx, canvasWidth, canvasHeight) {
+    const text = String(this.data.exportWatermarkText || '').trim()
+    if (!this.data.exportWatermarkEnabled || !text) return
+
+    const content = text.slice(0, 16)
+    const padding = 18
+    ctx.setTextAlign('right')
+    ctx.setTextBaseline('bottom')
+    ctx.setFontSize(15)
+    ctx.setFillStyle('rgba(46, 49, 56, .56)')
+    ctx.fillText(content, canvasWidth - padding, canvasHeight - padding)
+  },
   getReadableTextColor(hex) {
     const color = String(hex || '#FFFFFF').replace('#', '')
     const rValue = parseInt(color.slice(0, 2), 16)
@@ -1384,6 +1748,10 @@ Page({
       contentPreset: currentTask.contentPreset,
       contentPresetLabel: currentTask.contentPresetLabel,
       dithering: currentTask.dithering === true,
+      noiseFilter: currentTask.noiseFilter === true,
+      noiseFilterLabel: currentTask.noiseFilterLabel,
+      backgroundCleanupMode: currentTask.backgroundCleanupMode || 'off',
+      backgroundCleanupLabel: currentTask.backgroundCleanupLabel || (currentTask.backgroundCleanupMode === 'light' ? '浅色背景' : '关闭'),
       useInventoryOnly: currentTask.useInventoryOnly === true,
       excludedColorCodes: currentTask.excludedColorCodes || [],
       beadCount: currentTask.beadCount,

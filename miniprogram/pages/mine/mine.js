@@ -30,6 +30,7 @@ Page({
     announcementVisible: false,
     activeAnnouncement: null
   },
+  noop() {},
   onShow() {
     this.loadPatterns()
     this.checkAnnouncement()
@@ -152,6 +153,19 @@ Page({
       showCancel: false
     })
   },
+  onShareAppMessage(e) {
+    const id = e.target && e.target.dataset && e.target.dataset.id
+    const pattern = this.data.patterns.find((item) => String(item.id) === String(id))
+    trackEvent('share_started', {
+      taskId: pattern && pattern.taskId,
+      detail: { source: 'mine', patternId: id || '' }
+    })
+    return {
+      title: pattern ? `${pattern.size} 拼豆图纸 · ${pattern.colors} 色` : '神奇拼豆工厂：我的拼豆图纸',
+      path: pattern ? `/pages/index/index?sharedTaskId=${encodeURIComponent(pattern.taskId || '')}` : '/pages/mine/mine',
+      imageUrl: pattern && pattern.imagePath ? pattern.imagePath : ''
+    }
+  },
   mergePatterns(localPatterns, cloudPatterns) {
     const map = {}
     localPatterns.concat(cloudPatterns).forEach((item) => {
@@ -202,6 +216,10 @@ Page({
       contentPreset: pattern.contentPreset || '',
       contentPresetLabel: pattern.contentPresetLabel || '',
       dithering: pattern.dithering === true,
+      noiseFilter: pattern.noiseFilter === true,
+      noiseFilterLabel: pattern.noiseFilterLabel || '',
+      backgroundCleanupMode: pattern.backgroundCleanupMode || 'off',
+      backgroundCleanupLabel: pattern.backgroundCleanupLabel || '',
       useInventoryOnly: pattern.useInventoryOnly === true,
       excludedColorCodes: pattern.excludedColorCodes || []
     }

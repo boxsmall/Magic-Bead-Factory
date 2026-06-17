@@ -139,6 +139,20 @@
       </view>
       <switch checked="{{dithering}}" bindchange="toggleDithering" color="#3B82F6" />
     </view>
+    <view class="sheet-switch-row">
+      <view>
+        <view class="switch-title">杂色过滤</view>
+        <view class="switch-desc">减少孤立小色块，让图纸更干净、更好拼。</view>
+      </view>
+      <switch checked="{{noiseFilter}}" bindchange="toggleNoiseFilter" color="#3B82F6" />
+    </view>
+    <view class="sheet-switch-row">
+      <view>
+        <view class="switch-title">背景清理</view>
+        <view class="switch-desc">清理白底、浅灰底等边缘背景，转为空格。</view>
+      </view>
+      <switch checked="{{backgroundCleanupEnabled}}" bindchange="toggleBackgroundCleanup" color="#3B82F6" />
+    </view>
 
     <view class="palette-sheet-spacer"></view>
     <view class="palette-confirm-bar">

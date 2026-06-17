@@ -47,6 +47,15 @@ Page({
       icon: 'none'
     })
   },
+  onShareAppMessage() {
+    trackEvent('share_started', {
+      detail: { source: 'index' }
+    })
+    return {
+      title: '神奇拼豆工厂：照片变成能照着拼的图纸',
+      path: '/pages/index/index'
+    }
+  },
   isSupportedTaskId(taskId) {
     const id = String(taskId || '')
     return id.startsWith('local_real_') || id.startsWith('manual_real_')

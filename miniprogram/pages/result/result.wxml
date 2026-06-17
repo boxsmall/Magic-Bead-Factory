@@ -95,6 +95,7 @@
     <view class="metric-card">
       <view class="metric-label">尺寸</view>
       <view class="metric-value">{{patternSize}}</view>
+      <button class="metric-action" hover-class="none" bindtap="openResultSizeSheet">调整尺寸</button>
     </view>
     <view class="metric-card">
       <view class="metric-label">总豆数</view>
@@ -137,6 +138,7 @@
         <view class="seg-item {{exportMode === 'full' ? 'active' : ''}}" bindtap="selectExportMode" data-value="full">完整图</view>
         <view class="seg-item {{exportMode === 'pages' ? 'active' : ''}}" bindtap="selectExportMode" data-value="pages">局部分页</view>
         <view class="seg-item {{exportMode === 'full_and_pages' ? 'active' : ''}}" bindtap="selectExportMode" data-value="full_and_pages">完整+分页</view>
+        <view class="seg-item {{exportMode === 'materials' ? 'active' : ''}}" bindtap="selectExportMode" data-value="materials">材料清单</view>
       </view>
       <view class="sheet-hint">大尺寸推荐完整总览加局部分页，分页会逐张保存到相册。</view>
     </view>
@@ -167,6 +169,35 @@
       <switch checked="{{exportMirrorY}}" bindchange="toggleExportMirrorY" color="#3B82F6" />
     </view>
 
+    <view class="sheet-section">
+      <view class="sheet-label">水印设置</view>
+      <view class="watermark-row">
+        <view>
+          <view class="watermark-title">自定义水印</view>
+          <view class="watermark-desc">显示在导出图底部，不遮挡格子。</view>
+        </view>
+        <switch checked="{{exportWatermarkEnabled}}" bindchange="toggleExportWatermark" color="#3B82F6" />
+      </view>
+      <input
+        wx:if="{{exportWatermarkEnabled}}"
+        class="watermark-input"
+        maxlength="16"
+        value="{{exportWatermarkText}}"
+        placeholder="昵称或作品名"
+        bindinput="onExportWatermarkInput"
+      />
+      <view class="watermark-row compact">
+        <view>显示“神奇拼豆工厂”品牌</view>
+        <switch checked="{{exportWatermarkBrand}}" bindchange="toggleExportWatermarkBrand" color="#3B82F6" />
+      </view>
+    </view>
+
+    <view class="sheet-section">
+      <view class="sheet-label">图纸数据</view>
+      <view class="sheet-hint">导出当前 grid、材料和参数，用于后续版本继续编辑或迁移。</view>
+      <button class="data-export-button" hover-class="none" bindtap="exportPatternDataFile">导出图纸数据</button>
+    </view>
+
     <view class="export-progress" wx:if="{{exportProgressText}}">{{exportProgressText}}</view>
     <view class="sheet-actions">
       <button class="sheet-cancel" hover-class="none" bindtap="closeExportSheet">取消</button>
@@ -174,9 +205,33 @@
     </view>
   </view>
 
+  <view class="sheet-mask" wx:if="{{showResultSizeSheet}}" bindtap="closeResultSizeSheet"></view>
+  <view class="export-sheet size-resize-sheet" wx:if="{{showResultSizeSheet}}">
+    <view class="sheet-handle"></view>
+    <view class="sheet-head">
+      <view class="sheet-title">调整豆板大小</view>
+      <view class="sheet-close" bindtap="closeResultSizeSheet">×</view>
+    </view>
+    <view class="sheet-section">
+      <view class="sheet-label">选择新尺寸</view>
+      <view class="resize-size-grid">
+        <view
+          wx:for="{{resultSizeOptions}}"
+          wx:key="*this"
+          class="resize-size-chip {{patternSize === item ? 'active' : ''}}"
+          data-size="{{item}}"
+          bindtap="selectResultSize"
+        >{{item}}</view>
+      </view>
+      <view class="sheet-hint">切换后会基于原裁剪图重新像素化和匹配色块。</view>
+    </view>
+    <view class="export-progress" wx:if="{{resizeGenerating}}">正在重新生成</view>
+  </view>
+
   <canvas canvas-id="patternExportCanvas" class="export-canvas"></canvas>
   <canvas canvas-id="beadPreviewCanvas" class="preview-canvas"></canvas>
   <canvas canvas-id="patternPreviewCanvas" class="preview-canvas large"></canvas>
+  <canvas wx:if="{{samplingCanvasVisible}}" type="2d" id="resultPatternSourceCanvas" class="preview-canvas"></canvas>
 </view>
 
 <view class="container safe-bottom" wx:else>

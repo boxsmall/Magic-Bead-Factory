@@ -69,6 +69,7 @@
         <view class="pattern-delete-inline {{deletingPatternId === item.id ? 'disabled' : ''}}" data-id="{{item.id}}" catchtap="confirmDeletePattern">
           {{deletingPatternId === item.id ? '...' : '删'}}
         </view>
+        <button class="pattern-share-inline" open-type="share" data-id="{{item.id}}" hover-class="none" catchtap="noop">分享</button>
         <view class="pattern-meta">{{item.size}} · {{item.colors}} 色 · {{item.date}}</view>
       </view>
       <view class="pattern-action">{{item.taskId ? '查看' : '失效'}}</view>

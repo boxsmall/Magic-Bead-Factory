@@ -35,7 +35,10 @@
       </view>
       <view class="template-title">{{item.title}}</view>
       <view class="template-meta">{{item.patternSize}} · {{item.colorCount}} 色 · {{item.beadCount}} 颗</view>
-      <view class="template-action">打开编辑</view>
+      <view class="template-actions">
+        <view class="template-action">打开编辑</view>
+        <button class="template-share" open-type="share" data-id="{{item.id}}" hover-class="none" catchtap="noop">分享</button>
+      </view>
     </view>
   </view>
 </view>
