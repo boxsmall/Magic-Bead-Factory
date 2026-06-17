@@ -245,6 +245,7 @@
   </view>
 
   <canvas wx:if="{{samplingCanvasVisible}}" type="2d" id="patternSourceCanvas" class="pattern-source-canvas"></canvas>
+  <canvas wx:if="{{imageDownsampleCanvasVisible}}" type="2d" id="imageDownsampleCanvas" class="pattern-source-canvas"></canvas>
   <image-edit-modal
     visible="{{showImageEditor}}"
     image-path="{{editorSourceImagePath}}"

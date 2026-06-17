@@ -27,6 +27,19 @@ const CONTENT_PRESET_OPTIONS = [
   { label: '风景 / 植物', value: 'landscape', desc: '保留绿色和层次变化。' }
 ]
 
+const MB = 1024 * 1024
+const IMAGE_LIMITS = {
+  maxUploadBytes: 8 * MB,
+  autoProcessBytes: 6 * MB,
+  maxPixels: 12000000,
+  autoProcessPixels: 8000000,
+  maxEdge: 4096,
+  autoProcessEdge: 3500,
+  downsampleEdge: 1600,
+  transparentDownsampleEdge: 1200,
+  editorOutputSize: 1024
+}
+
 Page({
   data: {
     imageSelected: false,
@@ -58,6 +71,7 @@ Page({
     generating: false,
     generateText: '生成中',
     samplingCanvasVisible: false,
+    imageDownsampleCanvasVisible: false,
     announcementVisible: false,
     activeAnnouncement: null,
     paletteOptions: [],
@@ -198,21 +212,118 @@ Page({
           return
         }
 
-        const maxSize = 10 * 1024 * 1024
-        if (file.size && file.size > maxSize) {
-          wx.showToast({ title: '图片不能超过 10MB', icon: 'none' })
+        if (file.size && file.size > IMAGE_LIMITS.maxUploadBytes) {
+          trackEvent('image_upload_rejected', {
+            detail: {
+              reason: 'file_size',
+              size: file.size || 0,
+              width: file.width || 0,
+              height: file.height || 0
+            }
+          })
+          wx.showModal({
+            title: '图片过大',
+            content: `图片不能超过 ${this.formatBytes(IMAGE_LIMITS.maxUploadBytes)}，请压缩后再上传。`,
+            showCancel: false
+          })
           return
         }
 
-        const sizeMB = file.size ? (file.size / 1024 / 1024).toFixed(1) : ''
-        const imageInfo = await this.getLocalImageInfo(file.tempFilePath)
-        const imageWidth = imageInfo.width || file.width || 0
-        const imageHeight = imageInfo.height || file.height || 0
-        const inputImageMeta = this.buildInputImageMeta(file, imageInfo)
+        if (file.width && file.height) {
+          const earlyValidation = this.validateSelectedImage(file, {
+            width: file.width,
+            height: file.height
+          })
+          if (!earlyValidation.ok) {
+            trackEvent('image_upload_rejected', {
+              detail: {
+                reason: earlyValidation.reason,
+                size: file.size || 0,
+                width: file.width || 0,
+                height: file.height || 0
+              }
+            })
+            wx.showModal({
+              title: '图片过大',
+              content: earlyValidation.message,
+              showCancel: false
+            })
+            return
+          }
+        }
+
+        let imageInfo = await this.getLocalImageInfo(file.tempFilePath)
+        const validation = this.validateSelectedImage(file, imageInfo)
+        if (!validation.ok) {
+          trackEvent('image_upload_rejected', {
+            detail: {
+              reason: validation.reason,
+              size: file.size || 0,
+              width: imageInfo.width || file.width || 0,
+              height: imageInfo.height || file.height || 0
+            }
+          })
+          wx.showModal({
+            title: '图片过大',
+            content: validation.message,
+            showCancel: false
+          })
+          return
+        }
+
+        const sourceMeta = this.buildInputImageMeta(file, imageInfo)
+        let workingFile = {
+          tempFilePath: file.tempFilePath,
+          size: file.size || 0,
+          width: imageInfo.width || file.width || 0,
+          height: imageInfo.height || file.height || 0
+        }
+        let processed = false
+
+        if (this.shouldDownsampleImage(file, imageInfo)) {
+          wx.showLoading({ title: '压缩图片中' })
+          try {
+            const downsampled = await this.downsampleImageForEditor(file.tempFilePath, imageInfo, sourceMeta)
+            imageInfo = await this.getLocalImageInfo(downsampled.tempFilePath)
+            const processedSize = await this.getLocalFileSize(downsampled.tempFilePath)
+            workingFile = {
+              tempFilePath: downsampled.tempFilePath,
+              size: processedSize || downsampled.size || file.size || 0,
+              width: imageInfo.width || downsampled.width || 0,
+              height: imageInfo.height || downsampled.height || 0
+            }
+            processed = true
+            wx.hideLoading()
+            wx.showToast({ title: '图片较大，已自动压缩', icon: 'none' })
+          } catch (error) {
+            wx.hideLoading()
+            trackError('image_downsample_failed', error, {
+              detail: {
+                size: file.size || 0,
+                width: imageInfo.width || 0,
+                height: imageInfo.height || 0
+              }
+            })
+            wx.showModal({
+              title: '图片处理失败',
+              content: '这张图片较大，处理时可能触发内存不足。请换一张较小的图片或先压缩后再上传。',
+              showCancel: false
+            })
+            return
+          }
+        }
+
+        const sizeMB = workingFile.size ? (workingFile.size / MB).toFixed(1) : ''
+        const imageWidth = imageInfo.width || workingFile.width || file.width || 0
+        const imageHeight = imageInfo.height || workingFile.height || file.height || 0
+        const inputImageMeta = this.buildInputImageMeta(workingFile, imageInfo, {
+          ...sourceMeta,
+          downsampled: processed
+        })
         const qualityWarnings = this.buildQualityWarnings({
           width: imageWidth,
           height: imageHeight,
-          size: file.size || 0,
+          size: workingFile.size || 0,
           possibleTransparent: inputImageMeta.possibleTransparent
         })
         if (inputImageMeta.possibleTransparent) {
@@ -224,19 +335,20 @@ Page({
         }
         trackEvent('image_upload_selected', {
           detail: {
-            size: file.size || 0,
+            size: workingFile.size || 0,
             width: imageWidth,
             height: imageHeight,
             infoSource: imageInfo.source,
             possibleTransparent: inputImageMeta.possibleTransparent,
+            downsampled: processed,
             qualityWarnings
           }
         })
         this.setData({
-          editorSourceImagePath: file.tempFilePath,
+          editorSourceImagePath: workingFile.tempFilePath,
           originalImagePath: file.tempFilePath,
           showImageEditor: true,
-          imageSize: file.size || 0,
+          imageSize: workingFile.size || 0,
           imageWidth,
           imageHeight,
           rotation: 0,
@@ -253,6 +365,51 @@ Page({
         }
       }
     })
+  },
+  validateSelectedImage(file, imageInfo) {
+    const size = Number(file && file.size) || 0
+    const width = Number(imageInfo && imageInfo.width) || Number(file && file.width) || 0
+    const height = Number(imageInfo && imageInfo.height) || Number(file && file.height) || 0
+    const longest = Math.max(width, height)
+    const pixels = width * height
+
+    if (size > IMAGE_LIMITS.maxUploadBytes) {
+      return {
+        ok: false,
+        reason: 'file_size',
+        message: `图片不能超过 ${this.formatBytes(IMAGE_LIMITS.maxUploadBytes)}，请压缩后再上传。`
+      }
+    }
+    if (longest > IMAGE_LIMITS.maxEdge) {
+      return {
+        ok: false,
+        reason: 'long_edge',
+        message: `图片分辨率过高，最长边不能超过 ${IMAGE_LIMITS.maxEdge}px，请压缩或裁剪后再上传。`
+      }
+    }
+    if (pixels > IMAGE_LIMITS.maxPixels) {
+      return {
+        ok: false,
+        reason: 'pixels',
+        message: '图片像素过高，容易导致小程序内存不足，请选择 1200 万像素以内的图片。'
+      }
+    }
+    return { ok: true }
+  },
+  shouldDownsampleImage(file, imageInfo) {
+    const size = Number(file && file.size) || 0
+    const width = Number(imageInfo && imageInfo.width) || Number(file && file.width) || 0
+    const height = Number(imageInfo && imageInfo.height) || Number(file && file.height) || 0
+    const longest = Math.max(width, height)
+    const pixels = width * height
+    return size > IMAGE_LIMITS.autoProcessBytes ||
+      pixels > IMAGE_LIMITS.autoProcessPixels ||
+      longest > IMAGE_LIMITS.autoProcessEdge
+  },
+  formatBytes(bytes) {
+    const value = Number(bytes) || 0
+    if (value >= MB) return `${Math.round(value / MB)}MB`
+    return `${Math.round(value / 1024)}KB`
   },
   getLocalImageInfo(tempFilePath) {
     return new Promise((resolve) => {
@@ -275,18 +432,141 @@ Page({
       })
     })
   },
-  buildInputImageMeta(file, imageInfo) {
+  getLocalFileSize(tempFilePath) {
+    if (!wx.getFileInfo || !tempFilePath) return Promise.resolve(0)
+    return new Promise((resolve) => {
+      wx.getFileInfo({
+        filePath: tempFilePath,
+        success: (res) => resolve(Number(res.size) || 0),
+        fail: () => resolve(0)
+      })
+    })
+  },
+  async downsampleImageForEditor(imagePath, imageInfo, inputImageMeta) {
+    const width = Number(imageInfo && imageInfo.width) || 0
+    const height = Number(imageInfo && imageInfo.height) || 0
+    if (!imagePath || !width || !height) {
+      throw new Error('invalid image for downsample')
+    }
+
+    const preserveTransparent = inputImageMeta && inputImageMeta.possibleTransparent
+    const targetEdge = preserveTransparent ? IMAGE_LIMITS.transparentDownsampleEdge : IMAGE_LIMITS.downsampleEdge
+    const longest = Math.max(width, height)
+    const scale = Math.min(1, targetEdge / longest)
+    const targetWidth = Math.max(1, Math.round(width * scale))
+    const targetHeight = Math.max(1, Math.round(height * scale))
+
+    try {
+      await this.ensureDownsampleCanvasReady()
+      const canvas = await this.getCanvas2DNode('#imageDownsampleCanvas')
+      const ctx = canvas.getContext('2d')
+      if (!ctx || !canvas.createImage) {
+        throw new Error('canvas 2d unavailable')
+      }
+
+      canvas.width = targetWidth
+      canvas.height = targetHeight
+      ctx.clearRect(0, 0, targetWidth, targetHeight)
+      if (!preserveTransparent) {
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fillRect(0, 0, targetWidth, targetHeight)
+      }
+
+      await this.drawImageOnCanvas(canvas, ctx, imagePath, targetWidth, targetHeight)
+      const tempFilePath = await this.exportCanvasToTempFile(canvas, {
+        width: targetWidth,
+        height: targetHeight,
+        fileType: preserveTransparent ? 'png' : 'jpg',
+        quality: preserveTransparent ? 1 : 0.86
+      })
+
+      return {
+        tempFilePath,
+        width: targetWidth,
+        height: targetHeight
+      }
+    } finally {
+      this.setData({ imageDownsampleCanvasVisible: false })
+    }
+  },
+  ensureDownsampleCanvasReady() {
+    return new Promise((resolve) => {
+      this.setData({ imageDownsampleCanvasVisible: true }, () => {
+        setTimeout(resolve, 80)
+      })
+    })
+  },
+  getCanvas2DNode(selector) {
+    return new Promise((resolve, reject) => {
+      wx.createSelectorQuery()
+        .in(this)
+        .select(selector)
+        .fields({ node: true, size: true })
+        .exec((res) => {
+          const canvas = res && res[0] && res[0].node
+          if (!canvas) {
+            reject(new Error(`canvas node not found: ${selector}`))
+            return
+          }
+          resolve(canvas)
+        })
+    })
+  },
+  drawImageOnCanvas(canvas, ctx, imagePath, width, height) {
+    return new Promise((resolve, reject) => {
+      const image = canvas.createImage()
+      image.onload = () => {
+        try {
+          ctx.drawImage(image, 0, 0, width, height)
+          resolve()
+        } catch (error) {
+          reject(error)
+        }
+      }
+      image.onerror = reject
+      image.src = imagePath
+    })
+  },
+  exportCanvasToTempFile(canvas, options) {
+    const params = {
+      canvas,
+      width: options.width,
+      height: options.height,
+      destWidth: options.width,
+      destHeight: options.height,
+      fileType: options.fileType,
+      quality: options.quality
+    }
+    return new Promise((resolve, reject) => {
+      const success = (res) => resolve(res.tempFilePath)
+      const fail = reject
+      if (canvas && typeof canvas.toTempFilePath === 'function') {
+        canvas.toTempFilePath({ ...params, success, fail })
+        return
+      }
+      wx.canvasToTempFilePath({ ...params, success, fail }, this)
+    })
+  },
+  buildInputImageMeta(file, imageInfo, sourceMeta = {}) {
     const path = String((file && file.tempFilePath) || (imageInfo && imageInfo.path) || '').toLowerCase()
     const type = String((imageInfo && imageInfo.type) || '').toLowerCase()
-    const format = type || (path.match(/\.([a-z0-9]+)(?:\?|$)/) || [])[1] || 'unknown'
-    const possibleTransparent = ['png', 'webp', 'gif'].includes(format) || path.includes('.png') || path.includes('.webp') || path.includes('.gif')
+    const format = type || sourceMeta.format || (path.match(/\.([a-z0-9]+)(?:\?|$)/) || [])[1] || 'unknown'
+    const possibleTransparent = sourceMeta.possibleTransparent === true ||
+      ['png', 'webp', 'gif'].includes(format) ||
+      path.includes('.png') ||
+      path.includes('.webp') ||
+      path.includes('.gif')
     return {
       format,
       possibleTransparent,
       preserveStrategy: possibleTransparent ? 'preserve_alpha_empty_cells' : 'compressed_photo',
-      originalSize: file && file.size ? file.size : 0,
-      originalWidth: imageInfo && imageInfo.width ? imageInfo.width : 0,
-      originalHeight: imageInfo && imageInfo.height ? imageInfo.height : 0
+      originalSize: sourceMeta.originalSize || (file && file.size ? file.size : 0),
+      originalWidth: sourceMeta.originalWidth || (imageInfo && imageInfo.width ? imageInfo.width : 0),
+      originalHeight: sourceMeta.originalHeight || (imageInfo && imageInfo.height ? imageInfo.height : 0),
+      workingSize: file && file.size ? file.size : 0,
+      workingWidth: imageInfo && imageInfo.width ? imageInfo.width : 0,
+      workingHeight: imageInfo && imageInfo.height ? imageInfo.height : 0,
+      downsampled: sourceMeta.downsampled === true
     }
   },
   buildImageMetaText(sizeMB, inputImageMeta) {
@@ -380,8 +660,8 @@ Page({
       editedImagePath: detail.imagePath,
       confirmedEditState: detail.editState || null,
       showImageEditor: false,
-      imageWidth: 800,
-      imageHeight: 800,
+      imageWidth: IMAGE_LIMITS.editorOutputSize,
+      imageHeight: IMAGE_LIMITS.editorOutputSize,
       qualityWarnings: this.data.qualityWarnings,
       qualityWarningText: this.buildQualityWarningText(this.data.qualityWarnings),
       imageMetaText: this.data.inputImageMeta && this.data.inputImageMeta.possibleTransparent ? '已确认取景 · 保留透明' : '已确认取景'

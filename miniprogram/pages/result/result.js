@@ -1007,7 +1007,7 @@ Page({
 
         if (!cell || !cell.code) continue
         ctx.setFillStyle(this.getReadableTextColor(cell.color))
-        ctx.setFontSize(Math.max(9, Math.floor(cellSize * 0.38)))
+        ctx.setFontSize(this.getExportCodeFontSize(cellSize))
         ctx.setTextAlign('center')
         ctx.setTextBaseline('middle')
         ctx.fillText(cell.code, x + cellSize / 2, y + cellSize / 2)
@@ -1040,9 +1040,9 @@ Page({
   },
   getFullExportMetrics() {
     const gridSize = Number(this.data.gridSize) || 0
-    const high = gridSize >= 100 ? 24 : (gridSize >= 80 ? 26 : (gridSize > 64 ? 24 : 24))
-    const medium = gridSize >= 100 ? 20 : (gridSize >= 80 ? 22 : 20)
-    const low = gridSize >= 100 ? 16 : (gridSize >= 80 ? 18 : 16)
+    const high = gridSize >= 116 ? 28 : (gridSize >= 100 ? 32 : (gridSize >= 80 ? 36 : (gridSize > 64 ? 32 : 28)))
+    const medium = gridSize >= 116 ? 24 : (gridSize >= 100 ? 26 : (gridSize >= 80 ? 28 : 24))
+    const low = gridSize >= 116 ? 18 : (gridSize >= 100 ? 20 : (gridSize >= 80 ? 22 : 18))
     const qualityCellSizeMap = { high, medium, low }
     const cellSize = qualityCellSizeMap[this.data.exportQuality] || high
     const axisSize = 28
@@ -1086,7 +1086,7 @@ Page({
       const gridSize = this.data.gridSize
       const colCount = page.colEnd - page.colStart + 1
       const rowCount = page.rowEnd - page.rowStart + 1
-      const cellSize = 38
+      const cellSize = 48
       const axisSize = 42
       const titleHeight = 92
       const footerHeight = 110
@@ -1128,7 +1128,7 @@ Page({
             ctx.setFillStyle(this.getReadableTextColor(cell.color))
             ctx.setTextAlign('center')
             ctx.setTextBaseline('middle')
-            ctx.setFontSize(15)
+            ctx.setFontSize(this.getExportCodeFontSize(cellSize))
             ctx.fillText(cell.code, x + cellSize / 2, y + cellSize / 2)
           }
         }
@@ -1269,6 +1269,7 @@ Page({
   },
   drawAxis(ctx, gridSize, x, y, gridPixels, axisSize, position) {
     const cellSize = gridPixels / gridSize
+    const fontSize = Math.max(8, Math.min(13, Math.floor(cellSize * 0.34)))
     ctx.setFillStyle('#FFD41F')
     if (position === 'top' || position === 'bottom') {
       ctx.fillRect(x, y, gridPixels, axisSize)
@@ -1279,7 +1280,7 @@ Page({
         ctx.setFillStyle('#2E3138')
         ctx.setTextAlign('center')
         ctx.setTextBaseline('middle')
-        ctx.setFontSize(8)
+        ctx.setFontSize(fontSize)
         ctx.fillText(String(i + 1), left + cellSize / 2, y + axisSize / 2)
       }
       return
@@ -1293,9 +1294,13 @@ Page({
       ctx.setFillStyle('#2E3138')
       ctx.setTextAlign('center')
       ctx.setTextBaseline('middle')
-      ctx.setFontSize(8)
+      ctx.setFontSize(fontSize)
       ctx.fillText(String(i + 1), x + axisSize / 2, top + cellSize / 2)
     }
+  },
+  getExportCodeFontSize(cellSize) {
+    const size = Number(cellSize) || 0
+    return Math.max(11, Math.min(18, Math.floor(size * 0.38)))
   },
   drawMaterialFooter(ctx, layout) {
     const materials = layout.materials || this.data.materials || []

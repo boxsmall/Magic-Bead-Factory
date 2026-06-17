@@ -34,7 +34,7 @@ Component({
     }
   },
   data: {
-    outputSize: 800,
+    outputSize: 1024,
     frameWidth: 300,
     frameHeight: 300,
     sourceImageWidth: 0,
